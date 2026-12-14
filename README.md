@@ -11,7 +11,7 @@ ZN7 : il construit et contrôle les trames (somme, CRC-16), envoie les commandes
 dans les silences du bus, lit l'état, la position, les cellules, les défauts et
 les réglages, et écrit certains réglages avec validation par relecture.
 
-> [!CAUTION]
+> [!IMPORTANT]
 > Le module partage la liaison avec l'intégration
 > [came_crp](https://github.com/MaksymGO/ha-came-crp-integration), qui y accède
 > au travers du composant `serial_proxy`.
