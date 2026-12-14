@@ -178,7 +178,7 @@ document, firmware ni fichier de données de CAME n'est redistribué ici.
 
 ## Avertissement
 
-> [!CAUTION]
+> [!IMPORTANT]
 > Projet personnel/amateur, sans lien avec CAME. Les réglages de la carte
 > touchent à la sécurité du portail (forces, cellules, inversion sur
 > obstacle) : toute modification est faite sous la seule responsabilité de
