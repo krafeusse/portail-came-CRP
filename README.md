@@ -9,10 +9,12 @@ sur les contacts secs, ni cloud CAME.**
 Le module Wemos D1 mini (ESP8266) sous ESPHome dialogue lui-même avec la carte
 ZN7 : il construit et contrôle les trames (somme, CRC-16), envoie les commandes
 dans les silences du bus, lit l'état, la position, les cellules, les défauts et
-les réglages, et écrit certains réglages avec validation par relecture. Il
-partage la liaison avec l'intégration
-[came_crp](https://github.com/MaksymGO/ha-came-crp-integration), qui y accède
-au travers du composant `serial_proxy`.
+les réglages, et écrit certains réglages avec validation par relecture.
+
+> [!CAUTION]
+> Le module partage la liaison avec l'intégration
+> [came_crp](https://github.com/MaksymGO/ha-came-crp-integration), qui y accède
+> au travers du composant `serial_proxy`.
 
 ## Sommaire
 

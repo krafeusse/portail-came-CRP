@@ -9,9 +9,12 @@ CAME cloud.**
 The Wemos D1 mini (ESP8266) running ESPHome talks to the ZN7 board itself: it
 builds and checks the frames (checksum, CRC-16), sends commands in the bus idle
 gaps, reads state, position, photocells, errors and settings, and writes some
-settings with read-back validation. It shares the link with the
-[came_crp](https://github.com/MaksymGO/ha-came-crp-integration) integration,
-which reaches it through the `serial_proxy` component.
+settings with read-back validation.
+
+> [!CAUTION]
+> The module shares the link with the
+> [came_crp](https://github.com/MaksymGO/ha-came-crp-integration) integration,
+> which reaches it through the `serial_proxy` component.
 
 ## Contents
 
