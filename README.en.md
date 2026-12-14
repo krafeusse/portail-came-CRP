@@ -18,6 +18,7 @@ which reaches it through the `serial_proxy` component.
 - [Architecture](#architecture)
 - [Wiring](#wiring)
 - [ESPHome firmware](#esphome-firmware)
+- [Home Assistant](#home-assistant)
 - [CRP protocol as observed on the ZN7](#crp-protocol-as-observed-on-the-zn7)
 - [Getting started](#getting-started)
 - [Repository layout](#repository-layout)
@@ -93,6 +94,28 @@ Main features:
 - **Human-readable diagnostics**: durations, free / total memory, Wi-Fi
   signal quality, last reboot reason, raw frames published on demand.
 
+## Home Assistant
+
+Gate dashboard: state, position, photocells, commands, arrival and departure
+automation settings, and ZN7 board status (current fault, link, number of
+operations, last errors) provided by
+[came_crp](https://github.com/MaksymGO/ha-came-crp-integration). The
+screenshots show the French interface.
+
+![Home Assistant gate dashboard](images/ha-tableau-de-bord.png)
+
+Diagnostics view: module health, Wi-Fi signal quality, duration of full
+operations, raw CRP frames (debug mode) and board settings, read only.
+
+![Home Assistant diagnostics view](images/ha-diagnostic.png)
+
+Board settings read by the firmware (functions F1 to F71):
+
+![ZN7 board settings read by the firmware](images/ha-reglages-carte.png)
+
+The module's IP address and the Wi-Fi access point identifier have been
+masked.
+
 ## CRP protocol as observed on the ZN7
 
 Board tested: ZN7, software 2.6.4.
@@ -128,7 +151,7 @@ Board tested: ZN7, software 2.6.4.
 | `esphome/` | ESPHome firmware (YAML and C++ headers), secrets template, technical README |
 | `english/` | Wiring diagram in English (HTML and images) |
 | `raccordement-rse-d1mini.html`, `raccordement-avec-magnetometre.png` | Wiring diagram (French) |
-| `images/` | Photo of the RSE plug with pin names (French labels) |
+| `images/` | Photo of the RSE plug with pin names (French labels), Home Assistant screenshots |
 | `LICENSE` | MIT license |
 
 ## Acknowledgements

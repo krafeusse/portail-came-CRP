@@ -19,6 +19,7 @@ au travers du composant `serial_proxy`.
 - [Architecture](#architecture)
 - [Câblage](#câblage)
 - [Firmware ESPHome](#firmware-esphome)
+- [Home Assistant](#home-assistant)
 - [Protocole CRP observé sur la ZN7](#protocole-crp-observé-sur-la-zn7)
 - [Mise en service](#mise-en-service)
 - [Contenu du dépôt](#contenu-du-dépôt)
@@ -98,6 +99,28 @@ Fonctions principales :
   signal Wi-Fi, cause du dernier redémarrage, publication des trames brutes
   sur demande.
 
+## Home Assistant
+
+Tableau de bord du portail : état, position, cellules, commandes, réglages
+des automatismes d'arrivée et de départ, et état de la carte ZN7 (défaut en
+cours, liaison, nombre de manœuvres, dernières erreurs) remontés par
+[came_crp](https://github.com/MaksymGO/ha-came-crp-integration).
+
+![Tableau de bord Home Assistant du portail](images/ha-tableau-de-bord.png)
+
+Vue de diagnostic : santé du module, qualité du signal Wi-Fi, durée des
+manœuvres complètes, trames CRP brutes (mode debug) et réglages de la carte
+lus en lecture seule.
+
+![Vue de diagnostic Home Assistant](images/ha-diagnostic.png)
+
+Réglages de la carte lus par le firmware (fonctions F1 à F71) :
+
+![Réglages de la carte ZN7 lus par le firmware](images/ha-reglages-carte.png)
+
+L'adresse IP du module et l'identifiant du point d'accès Wi-Fi ont été
+masqués.
+
 ## Protocole CRP observé sur la ZN7
 
 Carte testée : ZN7, logiciel 2.6.4.
@@ -133,7 +156,7 @@ Carte testée : ZN7, logiciel 2.6.4.
 |---|---|
 | `esphome/` | Firmware ESPHome (YAML et en-têtes C++), modèle de secrets, README technique |
 | `raccordement-rse-d1mini.html`, `raccordement-avec-magnetometre.png` | Plan de câblage (français) |
-| `images/` | Photo de la fiche RSE avec le nom des broches |
+| `images/` | Photo de la fiche RSE avec le nom des broches, captures Home Assistant |
 | `english/` | Plan de câblage en anglais (HTML et images) |
 | `LICENSE` | Licence MIT |
 
