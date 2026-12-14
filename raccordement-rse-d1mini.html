@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raccordement connecteur RSE ZN7 vers D1 mini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Plan de raccordement à emporter à l'atelier : sobre, couleurs de fils constantes
+   TX jaune, RX violet, 5 V rouge, GND noir ; orange pointillé = à confirmer ;
+   option magnétomètre en pointillés : SCL bleu, SDA vert, 3,3 V rose. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#e9ecef);--muted:light-dark(#5b6168,#a3aab2);
+  --line:light-dark(#d9dde2,#2c3136);--panel:light-dark(#f4f6f8,#1b1e21);--faint:light-dark(#b8bec5,#4a5057);
+  --tx:light-dark(#ca8a04,#facc15);--rx:light-dark(#7c3aed,#b794f6);--pwr:light-dark(#c8321f,#f06b57);
+  --warn:light-dark(#b45309,#f5a04a);--mes:light-dark(#0f766e,#2dd4bf);--mesfg:light-dark(#ffffff,#08201d);--warnbg:light-dark(#fff4e6,#2b1f12);--ok:light-dark(#178a4f,#45c483);
+  --scl:light-dark(#1d4ed8,#60a5fa);--sda:light-dark(#15803d,#4ade80);--v33:light-dark(#be185d,#f472b6)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}
+.alt{background:var(--panel)}
+.wrap{max-width:1200px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:28px;margin-bottom:14px}
+h3{font-size:21px;margin-bottom:8px}
+.lead{max-width:72ch;color:var(--muted);margin:10px 0 0}
+figure{margin:0}
+.sheet{border:1.5px solid var(--ink);border-radius:4px;margin-top:24px;background:var(--bg)}
+.sheet .scroll{padding:14px;overflow-x:auto}
+.sheet svg{display:block;width:100%;min-width:960px;height:auto;color:var(--ink)}
+.small svg{min-width:0}
+figcaption{font-size:14px;color:var(--muted);padding:8px 14px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,3vw,36px)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:clamp(20px,3vw,40px)}
+.card{border:1px solid var(--line);border-radius:6px;padding:16px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+.w{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tag{display:inline-block;padding:1px 8px;border:1px dashed var(--warn);color:var(--warn);background:var(--warnbg);border-radius:3px;font-size:13px;font-weight:600;white-space:nowrap}
+.alert{border-left:4px solid var(--pwr);background:var(--panel);padding:12px 16px;margin:16px 0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+ol li,ul li{margin:5px 0}
+.formula{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:4px;display:inline-block}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <h1>Raccordement du connecteur RSE de la ZN7 au D1 mini</h1>
+  <p class="lead">Liaison série CRP entre la carte CAME ZN7 (logique 5 V) et le WeMos D1 mini ESP8266 (logique 3,3 V) : quatre fils utilisés sur les huit du connecteur, un pont diviseur pour la réception, un MOSFET canal N 2N7000 pour l'émission. Brochage d'après Barus93 (forum Home Assistant, 8 décembre 2026) ; valeurs de résistances proposées ; repères <span class="tag">à confirmer</span> à vérifier au multimètre avant mise sous tension.</p>
+
+  <!-- Schéma principal : connecteur RSE, plaque d'interface, D1 mini -->
+  <figure class="sheet">
+    <div class="scroll">
+    <svg viewBox="0 0 1400 590" role="img" aria-label="TX de la carte rejoint D7 du D1 mini par un pont diviseur R1 1,8 kilo-ohm et R2 3,3 kilo-ohms (valeurs de Barus93) ; RX de la carte est tiré à la masse par un MOSFET 2N7000 dont la grille est commandée par D8 à travers R3 4,7 kilo-ohms ; le 5 V et la masse du connecteur vont directement aux broches 5V et G. Option prévue : magnétomètre GY-271, SCL sur D1, SDA sur D2, alimentation 3V3, masse sur G.">
+      <defs>
+        <!-- Symbole de masse locale -->
+        <!-- Repère de point de mesure : pastille sarcelle -->
+        <g id="pastille"><circle r="12" fill="var(--mes)"/></g>
+        <g id="masse"><line x1="-11" y1="0" x2="11" y2="0" stroke="currentColor" stroke-width="2"/><line x1="-7" y1="5" x2="7" y2="5" stroke="currentColor" stroke-width="2"/><line x1="-3" y1="10" x2="3" y2="10" stroke="currentColor" stroke-width="2"/></g>
+      </defs>
+      <g font-family="Source Sans 3, sans-serif" font-size="13" fill="currentColor">
+
+        <!-- ===== Connecteur RSE ===== -->
+        <text x="30" y="40" font-size="17" font-weight="700">Connecteur RSE</text>
+        <text x="30" y="58" font-size="12" opacity=".7">Carte ZN7, vue de dessus, côté ULN2803A en haut</text>
+        <rect x="118" y="112" width="72" height="300" rx="4" fill="none" stroke="var(--pwr)" stroke-width="2.5"/>
+        <!-- colonne côté RIO -->
+        <circle cx="140" cy="140" r="6" fill="var(--faint)"/><text x="108" y="144" text-anchor="end" fill="var(--faint)">nc</text>
+        <circle cx="140" cy="210" r="6" fill="var(--faint)"/><text x="108" y="214" text-anchor="end" fill="var(--faint)">DE ?</text>
+        <circle cx="140" cy="280" r="6.5" fill="var(--pwr)"/><text x="108" y="284" text-anchor="end" font-weight="700" fill="var(--pwr)">VCC 5 V</text>
+        <circle cx="140" cy="350" r="6" fill="var(--faint)"/><text x="108" y="354" text-anchor="end" fill="var(--faint)">B</text>
+        <!-- colonne côté R700 / R800, décalée d'un demi-pas -->
+        <circle cx="168" cy="175" r="6.5" fill="var(--tx)"/><text x="108" y="179" text-anchor="end" font-weight="700" fill="var(--tx)">TX carte</text>
+        <circle cx="168" cy="245" r="6.5" fill="var(--rx)"/><text x="108" y="249" text-anchor="end" font-weight="700" fill="var(--rx)">RX carte</text>
+        <circle cx="168" cy="315" r="6.5" fill="currentColor"/><text x="108" y="319" text-anchor="end" font-weight="700">GND</text>
+        <circle cx="168" cy="385" r="6" fill="var(--faint)"/><text x="108" y="389" text-anchor="end" fill="var(--faint)">A</text>
+        <text x="154" y="432" text-anchor="middle" font-size="12" opacity=".7">8 contacts Micro-MaTch</text>
+
+        <!-- ===== Plaque d'interface ===== -->
+        <rect x="280" y="112" width="460" height="320" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55"/>
+        <text x="296" y="134" font-size="12" font-weight="600" opacity=".7">PLAQUE D'INTERFACE</text>
+
+        <!-- Réception : TX carte -> R1 -> noeud -> D7, R2 vers la masse -->
+        <polyline points="168,175 300,175" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <rect x="300" y="164" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="336" y="157" text-anchor="middle" font-weight="700">R1 1,8 kΩ</text>
+        <polyline points="372,175 700,175 700,350 800,350" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <circle cx="560" cy="175" r="4.5" fill="currentColor"/>
+        <line x1="560" y1="175" x2="560" y2="196" stroke="currentColor" stroke-width="2"/>
+        <rect x="549" y="196" width="22" height="56" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="580" y="228" font-weight="700">R2 3,3 kΩ</text>
+        <line x1="560" y1="252" x2="560" y2="268" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="560" y="268"/>
+        <text x="470" y="168" text-anchor="middle" font-size="12" fill="var(--tx)">5 V</text>
+        <text x="758" y="343" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">3,2 V</text>
+
+        <!-- Émission : D8 -> R3 -> grille ; drain sur RX carte ; source à la masse -->
+        <polyline points="168,245 420,245 420,298" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <circle cx="432" cy="320" r="27" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <!-- grille isolée du canal -->
+        <line x1="440" y1="306" x2="440" y2="334" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="440" y1="320" x2="459" y2="320" stroke="currentColor" stroke-width="2"/>
+        <!-- canal interrompu (enrichissement) -->
+        <line x1="432" y1="304" x2="432" y2="313" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="316" x2="432" y2="324" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="327" x2="432" y2="336" stroke="currentColor" stroke-width="2.5"/>
+        <!-- drain en haut, source en bas, substrat relié à la source -->
+        <polyline points="420,298 420,308 432,308" fill="none" stroke="currentColor" stroke-width="2"/>
+        <polyline points="432,332 420,332 420,342" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="426" y2="320" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="420" y2="332" stroke="currentColor" stroke-width="2"/>
+        <polygon points="432,320 424,315.5 424,324.5" fill="currentColor"/>
+        <text x="410" y="296" text-anchor="end" font-size="12">D</text>
+        <text x="410" y="346" text-anchor="end" font-size="12">S</text>
+        <text x="468" y="312" font-size="12">G</text>
+        <text x="432" y="378" text-anchor="middle" font-weight="700">2N7000</text>
+        <text x="432" y="394" text-anchor="middle" font-size="12" opacity=".7">MOSFET canal N</text>
+        <line x1="420" y1="342" x2="420" y2="352" stroke="currentColor" stroke-width="2"/>
+        <polyline points="420,352 362,352" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="362" y1="352" x2="362" y2="364" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="362" y="364"/>
+        <polyline points="459,320 520,320 520,392 560,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <rect x="560" y="381" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="596" y="374" text-anchor="middle" font-weight="700">R3 4,7 kΩ</text>
+        <polyline points="632,392 800,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <text x="716" y="385" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rx)">inversé</text>
+        <text x="300" y="238" font-size="12" fill="var(--rx)">tirage 10 kΩ vers 5 V déjà sur la carte</text>
+
+        <!-- Alimentation et masse directes, par le bas -->
+        <polyline points="140,280 196,280 260,280 260,495 1070,495 1070,434 1040,434" fill="none" stroke="var(--pwr)" stroke-width="3"/>
+        <polyline points="168,315 240,315 240,515 1090,515 1090,392 1040,392" fill="none" stroke="currentColor" stroke-width="3"/>
+        <text x="660" y="488" text-anchor="middle" font-size="12" font-weight="700" fill="var(--pwr)">5 V direct</text>
+        <text x="560" y="532" text-anchor="middle" font-size="12" font-weight="700">GND direct (masse commune avec R2 et la source)</text>
+
+
+
+        <!-- ===== Numéros de fils de la nappe ===== -->
+        <g font-size="12" font-weight="700">
+          <text x="232" y="168" text-anchor="middle" fill="var(--tx)">fil 2</text>
+                    <text x="268" y="262" text-anchor="middle" fill="var(--rx)">fil 4</text>
+          <text x="236" y="274" text-anchor="middle" fill="var(--pwr)">fil 5</text>
+          <text x="200" y="308" text-anchor="middle">fil 6</text>
+        </g>
+        <!-- ===== Points de mesure M1 à M7 (pointe noire sur G) ===== -->
+        <!-- M7 : contact 3 « DE ? », voisin immédiat du contact TX carte -->
+        <line x1="140" y1="210" x2="64" y2="228" stroke="var(--mes)" stroke-width="2"/><circle cx="140" cy="210" r="4" fill="var(--mes)"/><use href="#pastille" x="64" y="228"/><text x="64" y="232.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M7</text>
+        <line x1="302" y1="175" x2="286" y2="212" stroke="var(--mes)" stroke-width="2"/><circle cx="302" cy="175" r="4" fill="var(--mes)"/><use href="#pastille" x="286" y="212"/><text x="286" y="216.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M1</text>
+        <line x1="560" y1="175" x2="600" y2="146" stroke="var(--mes)" stroke-width="2"/><circle cx="560" cy="175" r="4" fill="var(--mes)"/><use href="#pastille" x="600" y="146"/><text x="600" y="150.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M2</text>
+        <line x1="798" y1="350" x2="772" y2="318" stroke="var(--mes)" stroke-width="2"/><circle cx="798" cy="350" r="4" fill="var(--mes)"/><use href="#pastille" x="772" y="318"/><text x="772" y="322.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M3</text>
+        <line x1="420" y1="272" x2="386" y2="268" stroke="var(--mes)" stroke-width="2"/><circle cx="420" cy="272" r="4" fill="var(--mes)"/><use href="#pastille" x="386" y="268"/><text x="386" y="272.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M4</text>
+        <line x1="492" y1="320" x2="492" y2="290" stroke="var(--mes)" stroke-width="2"/><circle cx="492" cy="320" r="4" fill="var(--mes)"/><use href="#pastille" x="492" y="290"/><text x="492" y="294.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M5</text>
+        <line x1="798" y1="392" x2="750" y2="414" stroke="var(--mes)" stroke-width="2"/><circle cx="798" cy="392" r="4" fill="var(--mes)"/><use href="#pastille" x="750" y="414"/><text x="750" y="418.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M6</text>
+        <text x="1026" y="412" text-anchor="end" font-size="11" font-weight="700" fill="var(--mes)">pointe noire ici</text>
+
+        <!-- ===== D1 mini ===== -->
+        <rect x="800" y="100" width="240" height="360" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="880" y="112" width="80" height="44" rx="3" fill="none" stroke="currentColor" stroke-width="1" opacity=".4"/>
+        <text x="920" y="138" text-anchor="middle" font-size="11" opacity=".55">ESP-12</text>
+        <rect x="890" y="452" width="60" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+        <text x="920" y="484" text-anchor="middle" font-size="11" opacity=".6">USB</text>
+        <text x="920" y="180" text-anchor="middle" font-size="17" font-weight="700">D1 mini</text>
+        <text x="920" y="197" text-anchor="middle" font-size="12" opacity=".7">ESP8266, logique 3,3 V</text>
+        <!-- colonne gauche -->
+        <g font-size="12">
+          <circle cx="800" cy="140" r="5" fill="var(--faint)"/><text x="814" y="144" fill="var(--faint)">RST</text>
+          <circle cx="800" cy="182" r="5" fill="var(--faint)"/><text x="814" y="186" fill="var(--faint)">A0</text>
+          <circle cx="800" cy="224" r="5" fill="var(--faint)"/><text x="814" y="228" fill="var(--faint)">D0</text>
+          <circle cx="800" cy="266" r="5" fill="var(--faint)"/><text x="814" y="270" fill="var(--faint)">D5</text>
+          <circle cx="800" cy="308" r="5" fill="var(--faint)"/><text x="814" y="312" fill="var(--faint)">D6</text>
+          <circle cx="800" cy="350" r="6.5" fill="var(--tx)"/><text x="814" y="354" font-weight="700" font-size="13">D7 · GPIO13 · RX</text>
+          <circle cx="800" cy="392" r="6.5" fill="var(--rx)"/><text x="814" y="396" font-weight="700" font-size="13">D8 · GPIO15 · TX</text>
+          <circle cx="800" cy="434" r="6.5" fill="var(--v33)"/><text x="814" y="438" font-weight="700" font-size="13" fill="var(--v33)">3V3</text>
+        </g>
+        <!-- colonne droite -->
+        <g font-size="12">
+          <circle cx="1040" cy="140" r="5" fill="var(--faint)"/><text x="1026" y="144" text-anchor="end" fill="var(--faint)">TX</text>
+          <circle cx="1040" cy="182" r="5" fill="var(--faint)"/><text x="1026" y="186" text-anchor="end" fill="var(--faint)">RX</text>
+          <circle cx="1040" cy="224" r="6.5" fill="var(--scl)"/><text x="1026" y="228" text-anchor="end" font-weight="700" font-size="13" fill="var(--scl)">D1 · GPIO5 · SCL</text>
+          <circle cx="1040" cy="266" r="6.5" fill="var(--sda)"/><text x="1026" y="270" text-anchor="end" font-weight="700" font-size="13" fill="var(--sda)">D2 · GPIO4 · SDA</text>
+          <circle cx="1040" cy="308" r="5" fill="var(--faint)"/><text x="1026" y="312" text-anchor="end" fill="var(--faint)">D3</text>
+          <circle cx="1040" cy="350" r="5" fill="var(--faint)"/><text x="1026" y="354" text-anchor="end" fill="var(--faint)">D4 · journal</text>
+          <circle cx="1040" cy="392" r="6.5" fill="currentColor"/><text x="1026" y="396" text-anchor="end" font-weight="700" font-size="13">G</text>
+          <circle cx="1040" cy="434" r="6.5" fill="var(--pwr)"/><text x="1026" y="438" text-anchor="end" font-weight="700" font-size="13" fill="var(--pwr)">5V</text>
+        </g>
+
+        <!-- ===== Option prévue : magnétomètre GY-271 (détection de voiture) ===== -->
+        <g stroke-dasharray="9 5">
+          <!-- SCL : D1 vers SCL du module -->
+          <polyline points="1046,224 1190,224" fill="none" stroke="var(--scl)" stroke-width="3"/>
+          <!-- SDA : D2 vers SDA du module -->
+          <polyline points="1046,266 1190,266" fill="none" stroke="var(--sda)" stroke-width="3"/>
+          <!-- Masse : piquage sur la masse directe, au coin près de G -->
+          <polyline points="1090,392 1190,392" fill="none" stroke="currentColor" stroke-width="3"/>
+          <!-- 3,3 V : broche 3V3 (colonne de gauche), passage sous le D1 mini -->
+          <polyline points="794,434 778,434 778,565 1150,565 1150,434 1190,434" fill="none" stroke="var(--v33)" stroke-width="3"/>
+        </g>
+        <circle cx="1090" cy="392" r="4.5" fill="currentColor"/>
+        <text x="1118" y="217" text-anchor="middle" font-size="12" font-weight="700" fill="var(--scl)">SCL</text>
+        <text x="1118" y="259" text-anchor="middle" font-size="12" font-weight="700" fill="var(--sda)">SDA</text>
+        <text x="964" y="558" text-anchor="middle" font-size="12" font-weight="700" fill="var(--v33)">3,3 V (régulateur du D1 mini)</text>
+        <!-- Module -->
+        <rect x="1190" y="150" width="180" height="330" rx="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="9 5"/>
+        <text x="1280" y="112" text-anchor="middle" font-size="17" font-weight="700">GY-271</text>
+        <text x="1280" y="130" text-anchor="middle" font-size="12" opacity=".7">magnétomètre QMC5883L</text>
+        <text x="1280" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn)">OPTION PRÉVUE</text>
+        <g font-size="13" font-weight="700">
+          <circle cx="1190" cy="224" r="6.5" fill="var(--scl)"/><text x="1204" y="228" fill="var(--scl)">SCL</text>
+          <circle cx="1190" cy="266" r="6.5" fill="var(--sda)"/><text x="1204" y="270" fill="var(--sda)">SDA</text>
+          <circle cx="1190" cy="308" r="5" fill="var(--faint)"/><text x="1204" y="312" font-weight="400" font-size="12" fill="var(--faint)">DRDY · libre</text>
+          <circle cx="1190" cy="392" r="6.5" fill="currentColor"/><text x="1204" y="396">GND</text>
+          <circle cx="1190" cy="434" r="6.5" fill="var(--v33)"/><text x="1204" y="438" fill="var(--v33)">VCC</text>
+        </g>
+        <text x="1280" y="352" text-anchor="middle" font-size="11" opacity=".7">ordre réel des broches</text>
+        <text x="1280" y="366" text-anchor="middle" font-size="11" opacity=".7">VCC GND SCL SDA DRDY</text>
+        <text x="1280" y="508" text-anchor="middle" font-size="12" opacity=".75">au plus près du passage des roues</text>
+        <text x="1280" y="524" text-anchor="middle" font-size="12" opacity=".75">fils courts (1 m environ au plus)</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Quatre fils du connecteur RSE sont utilisés : fil 2 (TX carte) et fil 4 (RX carte) passent par la plaque d'interface, fil 5 (5 V) et fil 6 (masse) vont directement au D1 mini. Les contacts nc, DE, A et B restent libres (R4 d'essai retirée le 11/12/2026). Pastilles M1 à M7 : points de mesure, détaillés ci-dessous. En pointillés, option prévue (12/12/2026) : magnétomètre GY-271 pour reconnaître le passage d'une voiture (bouton Départ, fermeture après passage), relié en I2C à D1 et D2, libres.</figcaption>
+  </figure>
+
+  <h2 style="margin-top:36px">Points de mesure</h2>
+  <p style="color:var(--muted);margin:0 0 10px">Multimètre en tension continue (V⎓), calibre 20 V. <strong>Pointe noire sur la broche G du D1 mini</strong> (colonne de droite, deuxième en partant du bas, USB en bas) pour toutes les mesures. Portail sous tension, module sur le connecteur RSE, sans USB.</p>
+  <table>
+    <thead><tr><th>Point</th><th>Où poser la pointe rouge</th><th>Attendu au repos</th><th>Sert à</th></tr></thead>
+    <tbody>
+      <tr><td><strong style="color:var(--mes)">M1</strong></td><td>Patte de R1 (1,8 kΩ, marron gris rouge ; 5 anneaux : marron gris noir marron) où arrive le <strong>fil 2</strong> ; c'est la patte de R1 qui ne touche pas R2</td><td>≈ 5 V</td><td>Test 1 de réception (fil 2 chargé) ; test 2 : même fil, R1 débranchée</td></tr>
+      <tr><td><strong style="color:var(--mes)">M2</strong></td><td>Autre patte de R1 : point commun avec R2 (3,3 kΩ, orange orange rouge ; 5 anneaux : orange orange noir marron) et départ du fil vers D7</td><td>≈ 3,2 V, soit 3,3/5,1 de M1</td><td>Test 1 de réception</td></tr>
+      <tr><td><strong style="color:var(--mes)">M3</strong></td><td>Broche <strong>D7</strong> du D1 mini (colonne de gauche, sixième en partant du haut)</td><td>égal à M2</td><td>Test 1 de réception</td></tr>
+      <tr><td><strong style="color:var(--mes)">M4</strong></td><td>Drain du 2N7000 (patte de droite, face plate vers soi), où arrive le <strong>fil 4</strong></td><td>≈ 5 V</td><td>Émission</td></tr>
+      <tr><td><strong style="color:var(--mes)">M5</strong></td><td>Grille du 2N7000 (patte du milieu)</td><td>0 V</td><td>Émission</td></tr>
+      <tr><td><strong style="color:var(--mes)">M6</strong></td><td>Broche <strong>D8</strong> du D1 mini (juste sous D7)</td><td>0 V</td><td>Émission</td></tr>
+      <tr><td><strong style="color:var(--mes)">M7</strong></td><td>Contact 3 <strong>« DE ? »</strong> du connecteur RSE, voisin du contact TX carte : bout du fil 3 dans la prise rouge, ou broche correspondante du connecteur de la carte</td><td>inconnu (0 V ou 5 V)</td><td>Identification du contact DE ?</td></tr>
+    </tbody>
+  </table>
+  <p style="color:var(--muted);font-size:15px">Mesures du 10/12/2026 : M3 (D7) = 1,3 V, M4 (drain) = 5 V. Réception bloquée tant que M3 reste sous 2,5 V.</p>
+  <p style="color:var(--muted);font-size:15px">11/12/2026 : court-circuit trouvé dans la prise rouge entre le fil 2 (TX carte) et le fil 3 (DE ?) ; réception intermittente tant qu'il était présent, plus aucune réception après sa suppression.</p>
+
+  <h2 style="margin-top:36px">Fiche rouge vue côté contacts</h2>
+  <p style="color:var(--muted);margin:0 0 10px">La fiche rouge est soudée directement sur la plaquette (pas de nappe). Repères H1 à H4 : rangée du haut, côté plaquette ; B1 à B4 : rangée du bas. Contrôle au bip, fiche débranchée de la carte : pour chaque contact, noter avec quel point il y a continuité.</p>
+  <img src="photos/fiche-rouge-contacts-reperes.png" alt="Fiche rouge vue côté contacts : rangée du haut H1 à H4 de gauche à droite, rangée du bas B1 à B4, décalée d'un demi-pas vers la droite" style="max-width:100%;border-radius:8px">
+  <table>
+    <thead><tr><th>Contact</th><th>Broche G</th><th>Broche 5V</th><th>M1 (patte de R1)</th><th>M4 (drain)</th><th>Broche de la carte en face</th></tr></thead>
+    <tbody>
+      <tr><td><strong>H1</strong></td><td></td><td></td><td></td><td></td><td>nc sur la carte</td></tr>
+      <tr><td><strong>B1</strong></td><td></td><td></td><td>oui</td><td></td><td>TX carte</td></tr>
+      <tr><td><strong>H2</strong></td><td></td><td></td><td></td><td></td><td>DE ? (M7)</td></tr>
+      <tr><td><strong>B2</strong></td><td><strong>bipe aussi, anomalie</strong></td><td></td><td></td><td>oui</td><td>RX carte</td></tr>
+      <tr><td><strong>H3</strong></td><td></td><td>oui</td><td></td><td></td><td>VCC 5 V</td></tr>
+      <tr><td><strong>B3</strong></td><td>oui</td><td></td><td></td><td></td><td>GND</td></tr>
+      <tr><td><strong>H4</strong></td><td></td><td></td><td></td><td></td><td>B</td></tr>
+      <tr><td><strong>B4</strong></td><td></td><td></td><td></td><td></td><td>A</td></tr>
+    </tbody>
+  </table>
+  <p style="color:var(--muted);font-size:15px">Relevé du 11/12/2026 : câblage sur les bonnes broches (G sur B3, 5V sur H3, M1 sur B1, M4 sur B2), mais B2 (RX carte, drain du 2N7000) bipe aussi avec la masse hors tension, ce qui ne devrait pas être. Attendu : un seul contact relié à G, un seul à 5V, un seul à M1, un seul à M4, les quatre autres reliés à rien, et aucune continuité entre deux contacts.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap grid2">
+  <!-- Fonctionnement des deux montages -->
+  <div class="card">
+    <h3>Réception : carte vers D1 mini</h3>
+    <p>La carte émet en 5 V ; D7 n'en accepte que 3,3 V. Le pont diviseur abaisse le niveau haut :</p>
+    <p><span class="formula">5 V × 20 / (10 + 20) = 3,3 V</span></p>
+    <p style="color:var(--muted);font-size:15px">Pont modifié le 12/12/2026 aux valeurs de Barus93 (ancien pont : R1 10 kΩ, R2 20 kΩ). R1 côté TX carte, R2 côté masse : inversées, D7 ne recevrait que 1,8 V. Équivalent possible : R1 2,2 kΩ, R2 3,3 kΩ (3,0 V). Résultat : réception rétablie le 12/12/2026 à 13:40 (avec 10 kΩ / 20 kΩ, aucune réponse reçue).</p>
+  </div>
+  <div class="card">
+    <h3>Émission : D1 mini vers carte</h3>
+    <p>Le D1 mini ne sort pas de 5 V. La résistance de tirage de la carte maintient RX à 5 V ; le 2N7000 la ramène à 0 V sur ordre de D8.</p>
+    <table>
+      <thead><tr><th>D8</th><th>2N7000</th><th>RX carte</th></tr></thead>
+      <tbody>
+        <tr><td>Bas (repos)</td><td>Bloqué</td><td>5 V (repos)</td></tr>
+        <tr><td>Haut</td><td>Passant (grille à 3,3 V, seuil ≈ 2,1 V)</td><td>0 V</td></tr>
+      </tbody>
+    </table>
+    <p style="color:var(--muted);font-size:15px">Signal inversé au passage : sortie déclarée <code>inverted: true</code> dans le firmware. Au démarrage, la résistance de rappel du D1 mini garde D8 et la grille à 0 V : MOSFET bloqué, ce qu'exige aussi l'ESP8266.</p>
+    <p style="color:var(--muted);font-size:15px">R3 : aucun courant de grille à limiter. La 4,7 kΩ convient à 38400 bauds ; une valeur de 100 Ω à 1 kΩ est plus courante. À défaut de 2N7000, un NPN BC547 ou 2N3904 fonctionne de la même façon (base par R3).</p>
+  </div>
+  <div class="card">
+    <h3>Option prévue : magnétomètre (détection de voiture)</h3>
+    <p>Une voiture, grosse masse d'acier, déforme le champ magnétique terrestre mesuré par le capteur ; un piéton, non. Le module compare la mesure à celle du repos, portail ouvert et immobile.</p>
+    <ul>
+      <li><strong>Liaison I2C</strong> : SCL sur D1 (GPIO5), SDA sur D2 (GPIO4), broches libres du D1 mini ; DRDY non raccordée.</li>
+      <li><strong>Alimentation sur 3V3</strong>, pas sur 5V : les résistances de tirage I2C du module sont reliées à son alimentation ; en 3,3 V, SDA et SCL ne dépassent jamais 3,3 V sur les broches de l'ESP8266.</li>
+      <li><strong>Masse commune</strong> avec la carte ZN7 (piquage sur la masse directe).</li>
+      <li><strong>Emplacement</strong> : au plus près du passage des roues (détection fiable jusqu'à 1 m environ). Fils courts ; au-delà d'un mètre, câble torsadé et bus ralenti (50 kHz), ou second module sur place.</li>
+      <li><strong>Puce à vérifier</strong> au marquage : « DA 5883 » = QMC5883L, « L883 » = HMC5883L, toutes deux reconnues par ESPHome ; une QMC5883P (marquage « 5883P ») n'est pas prise en charge directement.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <!-- Brochage du 2N7000 retenu et des NPN de remplacement -->
+  <figure class="sheet small">
+    <div class="scroll">
+    <svg viewBox="0 0 520 280" role="img" aria-label="Face plate vers soi, pattes vers le bas, de gauche à droite : 2N7000 source, grille, drain ; BC547 collecteur, base, émetteur ; 2N3904 émetteur, base, collecteur.">
+      <g font-family="Source Sans 3, sans-serif" font-size="13" fill="currentColor">
+        <!-- 2N7000, retenu -->
+        <text x="95" y="30" text-anchor="middle" font-size="17" font-weight="700">2N7000</text>
+        <text x="95" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">retenu</text>
+        <rect x="50" y="60" width="90" height="106" rx="14" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <text x="95" y="108" text-anchor="middle" font-size="11" opacity=".6">face plate</text><text x="95" y="122" text-anchor="middle" font-size="11" opacity=".6">(marquage)</text>
+        <line x1="72" y1="166" x2="72" y2="205" stroke="currentColor" stroke-width="3"/>
+        <line x1="95" y1="170" x2="95" y2="205" stroke="currentColor" stroke-width="3"/>
+        <line x1="118" y1="166" x2="118" y2="205" stroke="var(--rx)" stroke-width="3"/>
+        <text x="72" y="225" text-anchor="middle" font-weight="700">S</text>
+        <text x="95" y="225" text-anchor="middle" font-weight="700">G</text>
+        <text x="118" y="225" text-anchor="middle" font-weight="700" fill="var(--rx)">D</text>
+        <!-- séparation -->
+        <line x1="185" y1="20" x2="185" y2="232" stroke="var(--line)" stroke-width="1.5"/>
+        <text x="352" y="30" text-anchor="middle" font-size="12" opacity=".7">à défaut, NPN</text>
+        <!-- BC547 -->
+        <text x="270" y="48" text-anchor="middle" font-size="15" font-weight="700" opacity=".8">BC547</text>
+        <rect x="230" y="60" width="80" height="106" rx="14" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".7"/>
+        <line x1="250" y1="166" x2="250" y2="205" stroke="var(--rx)" stroke-width="2.5"/>
+        <line x1="270" y1="170" x2="270" y2="205" stroke="currentColor" stroke-width="2.5" opacity=".7"/>
+        <line x1="290" y1="166" x2="290" y2="205" stroke="currentColor" stroke-width="2.5" opacity=".7"/>
+        <text x="250" y="225" text-anchor="middle" font-weight="700" fill="var(--rx)">C</text>
+        <text x="270" y="225" text-anchor="middle" font-weight="700" opacity=".8">B</text>
+        <text x="290" y="225" text-anchor="middle" font-weight="700" opacity=".8">E</text>
+        <!-- 2N3904 -->
+        <text x="435" y="48" text-anchor="middle" font-size="15" font-weight="700" opacity=".8">2N3904</text>
+        <rect x="395" y="60" width="80" height="106" rx="14" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".7"/>
+        <line x1="415" y1="166" x2="415" y2="205" stroke="currentColor" stroke-width="2.5" opacity=".7"/>
+        <line x1="435" y1="170" x2="435" y2="205" stroke="currentColor" stroke-width="2.5" opacity=".7"/>
+        <line x1="455" y1="166" x2="455" y2="205" stroke="var(--rx)" stroke-width="2.5"/>
+        <text x="415" y="225" text-anchor="middle" font-weight="700" opacity=".8">E</text>
+        <text x="435" y="225" text-anchor="middle" font-weight="700" opacity=".8">B</text>
+        <text x="455" y="225" text-anchor="middle" font-weight="700" fill="var(--rx)">C</text>
+        <!-- correspondance des pattes -->
+        <text x="260" y="254" text-anchor="middle" font-size="12" opacity=".75">D ou C : RX carte · G ou B : R3 vers D8 · S ou E : masse</text>
+        <text x="260" y="272" text-anchor="middle" font-size="12" opacity=".75">Test 2N7000 en mode diode : rouge sur S, noire sur D ≈ 0,5 à 0,7 V</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Face plate vers soi, pattes vers le bas. Le 2N7000 est retenu ; les deux NPN, de brochages inversés l'un par rapport à l'autre, ne servent qu'en remplacement.</figcaption>
+  </figure>
+
+  <!-- Nappe Micro-MaTch -->
+  <figure class="sheet small">
+    <div class="scroll">
+    <svg viewBox="0 0 520 250" role="img" aria-label="Nappe de huit fils : 1 nc, 2 TX, 3 DE, 4 RX, 5 VCC 5 V, 6 GND, 7 B, 8 A ; les fils 2, 4, 5 et 6 sont raccordés, les autres sont libres.">
+      <g font-family="Source Sans 3, sans-serif" font-size="13" fill="currentColor">
+        <text x="20" y="30" font-size="17" font-weight="700">Nappe sur fiche Micro-MaTch</text>
+        <rect x="20" y="48" width="58" height="176" rx="4" fill="none" stroke="var(--pwr)" stroke-width="2.5"/>
+        <polygon points="26,54 36,54 26,64" fill="var(--pwr)"/>
+        <text x="49" y="240" text-anchor="middle" font-size="11" opacity=".7">fiche</text>
+        <!-- 8 conducteurs, pas de 20 px -->
+        <g stroke-width="7" stroke-linecap="round">
+          <line x1="78" y1="66" x2="230" y2="66" stroke="var(--faint)"/>
+          <line x1="78" y1="86" x2="330" y2="86" stroke="var(--tx)"/>
+          <line x1="78" y1="106" x2="230" y2="106" stroke="var(--faint)"/>
+          <line x1="78" y1="126" x2="330" y2="126" stroke="var(--rx)"/>
+          <line x1="78" y1="146" x2="330" y2="146" stroke="var(--pwr)"/>
+          <line x1="78" y1="166" x2="330" y2="166" stroke="currentColor"/>
+          <line x1="78" y1="186" x2="230" y2="186" stroke="var(--faint)"/>
+          <line x1="78" y1="206" x2="230" y2="206" stroke="var(--faint)"/>
+        </g>
+        <g font-size="12">
+          <text x="244" y="70" fill="var(--faint)">1 nc · coupé</text>
+          <text x="342" y="90" font-weight="700" fill="var(--tx)">2 TX carte → R1</text>
+          <text x="244" y="110" fill="var(--faint)">3 DE · libre</text>
+          <text x="342" y="130" font-weight="700" fill="var(--rx)">4 RX carte → drain</text>
+          <text x="342" y="150" font-weight="700" fill="var(--pwr)">5 VCC 5 V → 5V</text>
+          <text x="342" y="170" font-weight="700">6 GND → G</text>
+          <text x="244" y="190" fill="var(--faint)">7 B · coupé</text>
+          <text x="244" y="210" fill="var(--faint)">8 A · coupé</text>
+        </g>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Ordre déduit du zigzag des contacts en quinconce, fil 1 côté ULN2803A. <span class="tag">à confirmer</span> au multimètre : le sens dépend du repère triangle de la fiche.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band alt"><div class="wrap grid2">
+  <div>
+    <h2>Liaisons fil par fil</h2>
+    <table>
+      <thead><tr><th>Connecteur RSE</th><th>Fil</th><th>Passage</th><th>D1 mini</th></tr></thead>
+      <tbody>
+        <tr><td><span class="w" style="background:var(--tx)"></span><strong>TX carte</strong></td><td>2</td><td>R1 1,8 kΩ en série ; R2 3,3 kΩ du point milieu vers la masse</td><td><strong>D7</strong> (GPIO13)</td></tr>
+        <tr><td><span class="w" style="background:var(--rx)"></span><strong>RX carte</strong></td><td>4</td><td>Drain du 2N7000 ; source à la masse ; grille par R3 4,7 kΩ</td><td><strong>D8</strong> (GPIO15)</td></tr>
+        <tr><td><span class="w" style="background:var(--pwr)"></span><strong>VCC 5 V</strong></td><td>5</td><td>Direct</td><td><strong>5V</strong></td></tr>
+        <tr><td><span class="w" style="background:var(--ink)"></span><strong>GND</strong></td><td>6</td><td>Direct, commun avec R2 et la source</td><td><strong>G</strong></td></tr>
+        <tr><td><strong>DE</strong> (enveloppe d'émission de la carte)</td><td>3</td><td>Libre, isolé ; R4 d'essai retirée</td><td></td></tr>
+        <tr><td style="color:var(--muted)">nc, B, A</td><td style="color:var(--muted)">1, 7, 8</td><td style="color:var(--muted)">Coupés et isolés</td><td></td></tr>
+        <tr><th colspan="4">Option prévue : magnétomètre GY-271</th></tr>
+        <tr><td><span class="w" style="background:var(--scl)"></span><strong>SCL</strong> (GY-271)</td><td>–</td><td>Direct</td><td><strong>D1</strong> (GPIO5)</td></tr>
+        <tr><td><span class="w" style="background:var(--sda)"></span><strong>SDA</strong> (GY-271)</td><td>–</td><td>Direct</td><td><strong>D2</strong> (GPIO4)</td></tr>
+        <tr><td><span class="w" style="background:var(--v33)"></span><strong>VCC</strong> (GY-271)</td><td>–</td><td>Direct, en 3,3 V</td><td><strong>3V3</strong></td></tr>
+        <tr><td><span class="w" style="background:var(--ink)"></span><strong>GND</strong> (GY-271)</td><td>–</td><td>Masse commune</td><td><strong>G</strong></td></tr>
+        <tr><td style="color:var(--muted)">DRDY (GY-271)</td><td style="color:var(--muted)">–</td><td style="color:var(--muted)">Libre</td><td></td></tr>
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:32px">Pièces</h2>
+    <table>
+      <thead><tr><th>Pièce</th><th>Référence indicative</th></tr></thead>
+      <tbody>
+        <tr><td>Fiche Micro-MaTch mâle sur câble, 8 contacts</td><td>TE 215083-8 <span class="tag">à vérifier</span></td></tr>
+        <tr><td>Nappe 8 conducteurs, pas de 1,27 mm</td><td>Générique</td></tr>
+        <tr><td>MOSFET canal N, TO-92</td><td>2N7000 (disponible) ; à défaut NPN BC547 ou 2N3904</td></tr>
+        <tr><td>Résistances 1/4 W</td><td>1,8 kΩ (R1), 3,3 kΩ (R2), 4,7 kΩ (R3, ou 100 Ω à 1 kΩ)</td></tr>
+        <tr><td>Plaque à trous, fils, gaine</td><td>Générique</td></tr>
+        <tr><td>Option : magnétomètre 3 axes, module GY-271</td><td>QMC5883L (marquage « DA 5883 ») ou HMC5883L ; éviter QMC5883P</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    <h2>Contrôles avant mise en service</h2>
+    <ol>
+      <li>Avant soudure, <strong>test du 2N7000</strong> en mode diode : environ 0,5 à 0,7 V de S vers D, rien dans l'autre sens, grille isolée. Se décharger sur une masse avant de le manipuler.</li>
+      <li><strong>230 V coupé</strong> au disjoncteur pour enficher ou retirer la fiche ; CAME KEY débranchée.</li>
+      <li>Continuité entre le fil 6 (GND) et la borne GND du bornier A / B / GND de la carte.</li>
+      <li>Sous tension, D1 mini non relié : environ <strong>5 V</strong> entre les fils 5 et 6 ; environ <strong>5 V au repos</strong> sur le fil 2 (TX carte).</li>
+      <li>Plaque d'interface reliée à la carte, D1 mini toujours débranché : <strong>moins de 3,6 V</strong> au point milieu R1 / R2 (3,3 V attendu).</li>
+      <li>Drain du 2N7000 à environ 5 V au repos (MOSFET bloqué).</li>
+      <li>Raccordement du D1 mini, puis contrôle dans Home Assistant : firmware 2.6.4 dans la fiche de l'appareil CAME CRP Gate, capteur « Raw state reply » renseigné.</li>
+    </ol>
+    <div class="alert"><strong>Jamais deux alimentations en même temps</strong> : le D1 mini ne doit pas être branché en USB lorsqu'il est alimenté par le 5 V du connecteur RSE. Les mises à jour se font par le Wi-Fi.</div>
+    <p style="color:var(--muted);font-size:14px">Sources : brochage et principe de l'interface, Barus93, forum Home Assistant, sujet « Came ZA3 gate controller with ESPHome » (8 décembre 2026) ; valeurs R1 1,8 kΩ et R2 3,3 kΩ données par Barus93 (post n°58, 11 décembre 2026) ; R3 et choix du 2N7000 propres à ce montage. Firmware : <code>esphome/came-crp.yaml</code>.</p>
+  </div>
+</div></section>
+
+</body>
+</html>

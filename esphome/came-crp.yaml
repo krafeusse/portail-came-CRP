@@ -1,0 +1,893 @@
+# Passerelle CRP du portail CAME ZN7 : ESP8266 + proxy série ESPHome
+# (module d'essai ; la cible finale reste un ESP32, voir came-crp-esp32.yaml).
+# L'intégration came_crp de Home Assistant ouvre le port « Bus CRP portail »
+# exposé par serial_proxy et dialogue en CRP avec la carte ZN7.
+#
+# Câblage (voir raccordement-rse-d1mini.html, sans carte 002RSE) :
+#   - TX carte (5 V) -> pont diviseur -> broche_rx de l'ESP
+#   - broche_tx de l'ESP -> MOSFET 2N7000 en drain ouvert -> RX carte
+#     (le MOSFET inverse le signal, d'où « inverted: true » sur la sortie)
+#   - 5 V et GND du connecteur RSE -> 5V et GND de l'ESP
+
+substitutions:
+  nom: came-crp
+  nom_affiche: "Portail CAME CRP"
+  # Broches de l'UART du portail. Sur ESP8266, GPIO15 (TX) / GPIO13 (RX)
+  # correspondent à l'UART0 matériel « permuté » : l'UART0 d'origine
+  # (GPIO1 / GPIO3) reste relié à l'adaptateur USB pour le flash.
+  # GPIO15 doit rester à l'état bas au démarrage : c'est le cas au repos,
+  # la sortie étant inversée.
+  broche_tx: GPIO15
+  broche_rx: GPIO13
+  # Adresse CRP de la carte (réglage F56, relevé le 10/12/2026)
+  adresse_crp: "1"
+  # Version du firmware : AAAAMMJJ-n (n-ième firmware flashé ce jour-là) ;
+  # historique dans README.md, section « Historique des versions »
+  version: "20261213-11"
+
+esphome:
+  name: ${nom}
+  friendly_name: ${nom_affiche}
+  # Version affichée dans la fiche de l'appareil de Home Assistant
+  project:
+    name: "perso.came-crp"
+    version: ${version}
+  # Datation à l'octet (came_crp_commande.h, constat I3 de l'audit) : chaque
+  # octet émis ou reçu est transmis à l'ordonnanceur au moment où il passe
+  # sur l'UART (à l'écriture, à la lecture), sans le délai de l'espion
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 3s
+        - lambda: |-
+            // Cause notée par le firmware avant le redémarrage, sinon traduction
+            // de la cause rapportée par la puce
+            std::string cause;
+            if (id(cause_notee) == 1) cause = "Mise à jour OTA";
+            else if (id(cause_notee) == 2) cause = "Bouton Redémarrer";
+            else {
+              const std::string brute = id(cause_puce).state;
+              if (brute == "Power On") cause = "Mise sous tension";
+              else if (brute == "External System") cause = "Réinitialisation externe (alimentation)";
+              else if (brute == "Hardware Watchdog") cause = "Chien de garde matériel";
+              else if (brute == "Software Watchdog") cause = "Chien de garde logiciel";
+              else if (brute == "Exception") cause = "Plantage (exception)";
+              else if (brute == "Software/System restart") cause = "Redémarrage logiciel (Wi-Fi ou API perdus, ou autre)";
+              else if (brute == "Deep-Sleep Wake") cause = "Réveil de veille profonde";
+              else cause = brute.empty() ? "Inconnue" : brute;
+            }
+            id(cause_redemarrage).publish_state(cause);
+            id(cause_notee) = 0;
+            ESP_LOGI("demarrage", "Cause du redémarrage : %s", cause.c_str());
+        # Lecture seule de tous les réglages 20 s après le démarrage, portail
+        # immobile, dans les creux du bus : valeurs des entités modifiables
+        - delay: 20s
+        - lambda: |-
+            cmd_crp::demander_reglages();
+            ESP_LOGI("reglages", "Lecture des réglages au démarrage demandée");
+    - priority: 600
+      then:
+        - lambda: |-
+            id(uart_came).add_debug_callback([](uart::UARTDirection sens, uint8_t octet) {
+              std::string message = cmd_crp::sur_octet(sens == uart::UART_DIRECTION_RX, octet, millis());
+              if (!message.empty()) cmd_crp::ctx().messages_commande.push_back(message);
+            });
+  # Fonctions de mise en forme lisible (durées, tailles)
+  includes:
+    - came_crp_affichage.h
+    - came_crp_trame.h
+    - came_crp_commande.h
+
+esp8266:
+  board: esp12e
+
+# L'UART0 matériel sert au portail : le journal passe sur l'UART1
+# (GPIO2, sortie seule), et reste consultable par le réseau.
+logger:
+  hardware_uart: UART1
+  # Aucune émission série du journal (rien n'est branché sur GPIO2 et l'envoi
+  # ralentissait la boucle : constat I6 de l'audit) ; journal par le réseau
+  baud_rate: 0
+  # Les publications d'états des capteurs (niveau DEBUG) sont masquées :
+  # dans le journal, le cyan est ainsi réservé aux trames émises et le
+  # vert aux trames reçues (couleurs fixées par niveau dans la page web).
+  logs:
+    sensor: INFO
+    text_sensor: INFO
+    binary_sensor: INFO
+
+# API native : obligatoire pour serial_proxy et pour l'adoption dans Home Assistant
+api:
+  encryption:
+    key: !secret api_cle
+
+ota:
+  - platform: esphome
+    password: !secret ota_mdp
+    # Cause du prochain redémarrage notée dès le début du téléversement (la
+    # puce ne rapporte qu'un « redémarrage logiciel ») ; effacée si échec
+    on_begin:
+      - globals.set:
+          id: cause_notee
+          value: "1"
+    on_error:
+      - globals.set:
+          id: cause_notee
+          value: "0"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_mdp
+  # Point d'accès de secours si le Wi-Fi de la maison est injoignable
+  ap:
+    ssid: "came-crp secours"
+    password: !secret ap_mdp
+
+captive_portal:
+
+# Page web de dépannage : http://<adresse du module> depuis un téléphone au portail.
+# Affiche les entités (dont « Carte portail répond ») et le journal en direct.
+# Protégée par identifiant et mot de passe (fichier secrets.yaml).
+web_server:
+  port: 80
+  version: 3
+  log: true
+  # Section en tête de page dont le titre porte la version du firmware
+  sorting_groups:
+    - id: groupe_version
+      name: "Firmware ${version}"
+      sorting_weight: -100
+    # Valeurs brutes gardées pour Home Assistant (graphique, automatisation),
+    # rangées en bas de page ; les valeurs lisibles sont affichées plus haut
+    - id: groupe_brut
+      name: "Valeurs brutes (Home Assistant)"
+      sorting_weight: 100
+  auth:
+    username: !secret web_utilisateur
+    password: !secret web_mdp
+
+# Liaison série avec la carte ZN7 : 38400 bauds, 8 bits, sans parité, 1 stop
+# (réglage F63 = 6 sur la carte). Home Assistant peut modifier ces paramètres
+# à l'exécution via le proxy série.
+uart:
+  id: uart_came
+  baud_rate: 38400
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  tx_pin:
+    number: ${broche_tx}
+    inverted: true # compense l'inversion du MOSFET 2N7000
+  rx_pin: ${broche_rx}
+  # Espion de la liaison : un paquet = octets séparés par plus de 10 ms
+  # de silence (une réponse est souvent coupée en deux : effet du délai de
+  # 10 ms, inférieur à la période de 16 ms de la boucle). Il est journalisé
+  # en hexadécimal et compté ; l'ordonnanceur, lui, reçoit chaque octet par
+  # le rappel déclaré dans on_boot.
+  debug:
+    direction: BOTH
+    dummy_receiver: false
+    after:
+      timeout: 10ms
+    sequence:
+      - lambda: |-
+          // Paquet complet en hexadécimal séparé par des espaces (« C2 E0 00 … C3 »)
+          std::string hex;
+          hex.reserve(bytes.size() * 3);
+          char octet[4];
+          for (size_t i = 0; i < bytes.size(); i++) {
+            snprintf(octet, sizeof(octet), i ? " %02X" : "%02X", bytes[i]);
+            hex += octet;
+          }
+          // Version publiée dans Home Assistant : tronquée à 48 octets
+          // (48 × 3 − 1 caractères) pour rester lisible sur un téléphone
+          std::string court = hex;
+          if (bytes.size() > 48) court = hex.substr(0, 48 * 3 - 1) + " …";
+          // Paquets bruts publiés dans Home Assistant seulement si l'interrupteur
+          // « Trames vers HA (debug) » est actif : publiés à chaque
+          // paquet, ils chargeaient l'API et la base de HA (constat I6)
+          const bool publier = id(publier_trames).state;
+          if (direction == uart::UART_DIRECTION_RX) {
+            // Réception : niveau INFO, affiché en vert dans la page web
+            ESP_LOGI("trame", "◀ %s", hex.c_str());
+            id(octets_recus) += bytes.size();
+            id(paquets_recus) += 1;
+            id(dernier_rx_ms) = millis();
+            if (publier) id(dernier_paquet_recu).publish_state(court);
+          } else {
+            // Émission : niveau DEBUG, affiché en cyan dans la page web
+            ESP_LOGD("trame", "▶ %s", hex.c_str());
+            id(octets_envoyes) += bytes.size();
+            if (publier) id(dernier_paquet_envoye).publish_state(court);
+          }
+
+# Port série exposé à Home Assistant (composant expérimental d'ESPHome)
+serial_proxy:
+  - id: proxy_came
+    uart_id: uart_came
+    name: "Bus CRP portail"
+    port_type: TTL
+
+# Cause du prochain redémarrage connue du firmware (1 mise à jour OTA,
+# 2 bouton Redémarrer) : conservée en mémoire RTC, qui survit à un redémarrage
+# logiciel mais pas à une coupure d'alimentation ; lue puis effacée au démarrage
+globals:
+  - id: cause_notee
+    type: uint8_t
+    restore_value: true
+    initial_value: "0"
+# Compteurs de l'espion de liaison (remis à zéro à chaque démarrage)
+  - id: octets_recus
+    type: uint32_t
+    initial_value: "0"
+  - id: octets_envoyes
+    type: uint32_t
+    initial_value: "0"
+  - id: paquets_recus
+    type: uint32_t
+    initial_value: "0"
+  - id: dernier_rx_ms
+    type: uint32_t
+    initial_value: "0"
+
+# Cause des redémarrages et mémoire libre, pour diagnostiquer les blocages
+debug:
+  update_interval: 30s
+
+text_sensor:
+  # Derniers paquets échangés : ◀ reçu de la carte, ▶ envoyé à la carte
+  - platform: template
+    id: dernier_paquet_recu
+    name: "Dernier paquet ◀ RX"
+    icon: mdi:arrow-left-bold-circle
+  - platform: template
+    id: dernier_paquet_envoye
+    name: "Dernier paquet ▶ TX"
+    icon: mdi:arrow-right-bold-circle
+  # Résultat de la dernière commande de mouvement du module : envoi en cours,
+  # acceptée et mouvement confirmé, acceptée sans mouvement, refusée, ou sans
+  # réponse après 3 essais (sert aux notifications d'échec dans Home Assistant)
+  - platform: template
+    id: derniere_commande
+    name: "Dernière commande"
+    icon: mdi:gate-alert
+  # Version du firmware (substitution « version »)
+  - platform: template
+    name: "Version du firmware"
+    icon: mdi:tag-outline
+    entity_category: diagnostic
+    update_interval: 3600s
+    lambda: return {"${version}"};
+    # Affichée dans la section « Firmware … » en tête du serveur web
+    web_server:
+      sorting_group_id: groupe_version
+  # État du portail lu par le module dans chaque réponse 03 00 01 de la carte
+  # (mêmes libellés que le capteur modèle « Portail état » de Home Assistant) ;
+  # sans came_crp, le module lit lui-même l'UART (lecture de secours) ;
+  # « Inconnu » après 10 s sans réponse d'état
+  - platform: template
+    id: etat_portail
+    name: "État"
+    icon: mdi:gate
+  # Défaut en cours de la carte (« Aucun », « E9 obstacle pendant la
+  # fermeture »…), lu dans chaque réponse 03 00 03 ; relu par le module après
+  # un arrêt ou une inversion de marche sans commande de sa part
+  - platform: template
+    id: defaut_carte
+    name: "Défaut de la carte"
+    icon: mdi:alert-octagon-outline
+  # Obstacle probable : arrêt ou inversion de marche en cours de course
+  # qu'aucune commande du module n'explique, cellules libres pendant la
+  # manœuvre (« Obstacle probable : réouverture pendant la fermeture à 70 %
+  # (n°1) ») ; la carte ne signale pas les obstacles simples par CRP
+  - platform: template
+    id: obstacle_probable
+    name: "Obstacle probable"
+    icon: mdi:alert-outline
+  # Lecture et écriture des réglages de la carte : un état par registre lu
+  # (« F12 Départ ralenti = 0 (plage 0 à 1) »), puis un bilan ; messages
+  # « Écriture F36 … » des écritures (demande, refus, validation par
+  # relecture) ; rassemblés dans Home Assistant par le capteur modèle
+  # « Portail réglages de la carte »
+  - platform: template
+    id: reglage_lu
+    name: "Réglage lu"
+    icon: mdi:tune-variant
+    entity_category: diagnostic
+  # Valeurs lisibles pour l'affichage (fonctions de came_crp_affichage.h) ;
+  # les valeurs brutes correspondantes restent en diagnostic.
+  - platform: template
+    name: "En service depuis"
+    icon: mdi:timer-outline
+    update_interval: 5s
+    lambda: |-
+      // Cumul en 64 bits : millis() repasse à zéro tous les 49 jours
+      static uint32_t precedent = 0;
+      static uint64_t cumul_ms = 0;
+      const uint32_t maintenant = millis();
+      cumul_ms += (uint32_t) (maintenant - precedent);
+      precedent = maintenant;
+      return duree_lisible(cumul_ms / 1000);
+  - platform: template
+    name: "Données envoyées"
+    icon: mdi:upload
+    update_interval: 5s
+    lambda: return taille_lisible(id(octets_envoyes));
+  - platform: template
+    name: "Données reçues"
+    icon: mdi:download
+    update_interval: 5s
+    lambda: return taille_lisible(id(octets_recus));
+  - platform: template
+    name: "Mémoire disponible"
+    icon: mdi:memory
+    update_interval: 30s
+    lambda: |-
+      // Mémoire libre / taille totale du tas, par exemple « 23,1 Ko libres / 45,4 Ko » ;
+      // pas de valeur tant que la première mesure n'est pas faite
+      if (std::isnan(id(memoire_libre).state)) return {};
+      return memoire_lisible((uint64_t) id(memoire_libre).state, tas_total());
+  # Éventail du signal Wi-Fi (4 barres), qualité et niveau, recalculé à chaque
+  # mesure du signal (toutes les 60 s)
+  - platform: template
+    id: qualite_wifi
+    name: "Qualité Wi-Fi"
+    icon: mdi:wifi
+  # Cause brute rapportée par la puce (mécanisme seulement), non publiée
+  - platform: debug
+    reset_reason:
+      id: cause_puce
+      name: "Cause brute du redémarrage"
+      internal: true
+  # Cause du redémarrage : celle notée par le firmware (OTA, bouton), sinon
+  # celle de la puce traduite ; calculée 3 s après le démarrage
+  - platform: template
+    id: cause_redemarrage
+    name: "Cause du redémarrage"
+    icon: mdi:restart
+    entity_category: diagnostic
+  # Point d'accès Wi-Fi utilisé (adresse MAC de la borne), pour suivre l'itinérance
+  - platform: wifi_info
+    bssid:
+      name: "Point d'accès Wi-Fi"
+
+binary_sensor:
+  # Cellules (photocellules sur l'entrée CX de la ZN7) : « Détectée » faisceau
+  # coupé, « Dégagée » faisceau libre ; publié par le module à chaque réponse
+  # 03 00 06 reconstituée (toutes les 2 s, au rythme de came_crp ; pendant une
+  # manœuvre, aussi une lecture du module sur trois, la première dès le début)
+  - platform: template
+    id: cellules_portail
+    name: "Cellules"
+    device_class: occupancy
+  # Indicateur immédiat : la carte a envoyé quelque chose dans les 10 dernières secondes
+  - platform: template
+    name: "Carte portail répond"
+    device_class: connectivity
+    lambda: |-
+      return id(paquets_recus) > 0 && (millis() - id(dernier_rx_ms)) < 10000;
+
+# Capteurs de suivi de la passerelle elle-même (valeurs brutes)
+sensor:
+  # Position du portail en % (0 fermé, 100 ouvert), lue par le module ; mise à
+  # jour toutes les 250 ms environ pendant les manœuvres (lecture accélérée)
+  - platform: template
+    id: position_portail
+    name: "Position"
+    unit_of_measurement: "%"
+    icon: mdi:arrow-expand-horizontal
+    accuracy_decimals: 0
+    update_interval: never
+  # Compteurs bruts : internes (affichage lisible : « Données reçues / envoyées »)
+  - platform: template
+    name: "Octets reçus de la carte"
+    internal: true
+    icon: mdi:download
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(octets_recus);
+  - platform: template
+    name: "Octets envoyés à la carte"
+    internal: true
+    icon: mdi:upload
+    entity_category: diagnostic
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(octets_envoyes);
+  - platform: debug
+    # Mémoire libre brute : interne (affichage lisible : « Mémoire disponible »)
+    free:
+      id: memoire_libre
+      name: "Mémoire libre"
+      internal: true
+      entity_category: diagnostic
+  # Signal brut en dBm : graphique du tableau Diagnostic de Home Assistant
+  - platform: wifi_signal
+    id: signal_wifi
+    name: "Signal Wi-Fi"
+    update_interval: 60s
+    web_server:
+      sorting_group_id: groupe_brut
+    on_value:
+      - lambda: id(qualite_wifi).publish_state(signal_lisible(x));
+  # Durée brute en secondes : sert à l'automatisation de reconnexion de
+  # came_crp dans Home Assistant ; l'affichage utilise « En service depuis »
+  - platform: uptime
+    name: "Durée de fonctionnement"
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: groupe_brut
+
+# Envoi des commandes de mouvement en attente (came_crp_commande.h) : la
+# trame part dans le creux qui suit une rafale de came_crp, puis l'accusé
+# de réception et le mouvement sont contrôlés. Pendant les manœuvres, le
+# même ordonnanceur émet aussi les lectures d'état 03 01 (toutes les 250 ms
+# environ, dans les creux), qui alimentent « État » et « Position ».
+# Réglages modifiables depuis Home Assistant (liste blanche de
+# came_crp_commande.h, choix de l'utilisateur du 13/12). Changer la valeur
+# demande une écriture au module : lecture avant écriture, une seule écriture,
+# puis relecture, seulement dans les 60 s qui suivent l'activation de
+# « Autoriser l'écriture des réglages ». L'entité n'affiche que la valeur lue sur la carte : elle
+# reprend sa valeur d'avant si l'écriture est refusée ou non appliquée.
+# Résultat de chaque écriture dans « Réglage lu ».
+select:
+  - platform: template
+    id: reglage_f2
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F2 Entrée CX"
+    icon: mdi:shield-sun
+    entity_category: config
+    options:
+      - "Désactivée"
+      - "C1 réouverture en fermeture"
+      - "C2 refermeture en ouverture"
+      - "C3 arrêt partiel"
+      - "C4 attente obstacle"
+      - "C7 réouverture (bords sensibles)"
+      - "C8 refermeture (bords sensibles)"
+    set_action:
+      - lambda: |-
+          // Libellé vers code brut de la carte (ControlItem 23 de CRPServices)
+          const std::string choix = x.str();
+          uint8_t v = 0;
+          if (choix.rfind("C1", 0) == 0) v = 2;
+          else if (choix.rfind("C2", 0) == 0) v = 3;
+          else if (choix.rfind("C3", 0) == 0) v = 4;
+          else if (choix.rfind("C4", 0) == 0) v = 5;
+          else if (choix.rfind("C7", 0) == 0) v = 8;
+          else if (choix.rfind("C8", 0) == 0) v = 9;
+          cmd_crp::demander_ecriture(2, v, millis());
+  - platform: template
+    id: reglage_f12
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F12 Départ ralenti"
+    icon: mdi:speedometer-slow
+    entity_category: config
+    options:
+      - "Désactivé"
+      - "Activé"
+    set_action:
+      - lambda: |-
+          cmd_crp::demander_ecriture(12, x.str() == "Activé" ? 1 : 0, millis());
+
+number:
+  # Bornes : plages lues sur la carte le 13/12 (la carte les redonne avant
+  # chaque écriture et le module refuse toute valeur hors plage)
+  - platform: template
+    id: reglage_f19
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F19 Fermeture automatique"
+    icon: mdi:timer-outline
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 180
+    step: 1
+    unit_of_measurement: "s"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(19, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f20
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F20 Fermeture auto. après partielle"
+    icon: mdi:timer-outline
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 180
+    step: 1
+    unit_of_measurement: "s"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(20, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f21
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F21 Préclignotement"
+    icon: mdi:alarm-light-outline
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 10
+    step: 1
+    unit_of_measurement: "s"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(21, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f28
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F28 Vitesse de course"
+    icon: mdi:speedometer
+    entity_category: config
+    mode: box
+    min_value: 50
+    max_value: 100
+    step: 1
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(28, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f30
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F30 Vitesse de ralentissement"
+    icon: mdi:speedometer-medium
+    entity_category: config
+    mode: box
+    min_value: 10
+    max_value: 50
+    step: 1
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(30, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f36
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F36 Ouverture partielle"
+    icon: mdi:gate-arrow-right
+    entity_category: config
+    mode: box
+    min_value: 10
+    max_value: 100
+    step: 1
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(36, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f37
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F37 Ralentissement ouverture"
+    icon: mdi:arrow-collapse-right
+    entity_category: config
+    mode: box
+    min_value: 5
+    max_value: 45
+    step: 1
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(37, (uint8_t) x, millis());
+  - platform: template
+    id: reglage_f38
+    # État inconnu jusqu'à la première lecture sur la carte (sans lambda, ESPHome
+    # publierait au démarrage la première option ou une valeur par défaut)
+    lambda: return {};
+    update_interval: never
+    name: "F38 Ralentissement fermeture"
+    icon: mdi:arrow-collapse-left
+    entity_category: config
+    mode: box
+    min_value: 5
+    max_value: 45
+    step: 1
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: cmd_crp::demander_ecriture(38, (uint8_t) x, millis());
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: |-
+          auto &c = cmd_crp::ctx();
+          // Lecture de secours (constat C2) : serial_proxy ne lit l'UART que si
+          // came_crp est abonné ; sinon le firmware lit lui-même les octets en
+          // attente, ce qui les fait passer par l'espion et par l'ordonnanceur
+          if (cmd_crp::lecture_secours(millis(), id(uart_came).available())) {
+            uint8_t tampon[64];
+            size_t n;
+            while ((n = id(uart_came).available()) > 0) {
+              if (n > sizeof(tampon)) n = sizeof(tampon);
+              id(uart_came).read_array(tampon, n);
+            }
+          }
+          std::vector<uint8_t> trame;
+          std::string resultat = cmd_crp::tic(millis(), ${adresse_crp}, trame);
+          if (!trame.empty()) {
+            id(uart_came).write_array(trame.data(), trame.size());
+            if (cmd_crp::ctx().derniere_trame_type == 2)
+              ESP_LOGI("reglages", "Lecture du registre %u (essai %u)",
+                       cmd_crp::REGISTRES_ZN7[cmd_crp::ctx().reglage_index].numero,
+                       cmd_crp::ctx().reglage_essais);
+            else if (cmd_crp::ctx().derniere_trame_type == 1)
+              ESP_LOGD("lecture", "Lecture d'état n°%u", cmd_crp::ctx().lectures);
+            else if (cmd_crp::ctx().derniere_trame_type == 3)
+              ESP_LOGI("test", "Demande INFORMATION envoyée à l'adresse ${adresse_crp}");
+            else if (cmd_crp::ctx().derniere_trame_type == 8)
+              ESP_LOGD("sonde", "Surveillance 03 00 / 03 05");
+            else if (cmd_crp::ctx().derniere_trame_type == 7)
+              ESP_LOGI("sonde", "Lecture 03 %02X (essai %u)", cmd_crp::ctx().sonde_categorie, cmd_crp::ctx().sonde_essais);
+            else if (cmd_crp::ctx().derniere_trame_type == 6)
+              ESP_LOGI("defaut", "Lecture du défaut (arrêt ou inversion sans commande du module)");
+            else if (cmd_crp::ctx().derniere_trame_type == 4)
+              ESP_LOGW("reglages", "Écriture F%u = %u envoyée (une seule fois)",
+                       cmd_crp::ctx().ecr_registre, cmd_crp::ctx().ecr_valeur);
+            else if (cmd_crp::ctx().derniere_trame_type == 5)
+              ESP_LOGI("reglages", "Écriture F%u : %s (essai %u)", cmd_crp::ctx().ecr_registre,
+                       cmd_crp::ctx().ecr_etape == cmd_crp::ECR_RELECTURE ? "relecture" : "lecture avant écriture",
+                       cmd_crp::ctx().ecr_essais);
+            else
+              ESP_LOGI("commande", "%s : essai %u, compteur %02X", cmd_crp::ctx().nom.c_str(),
+                       cmd_crp::ctx().essais, cmd_crp::ctx().compteur_attendu);
+          }
+          // Messages de commande : ceux de l'ordonnanceur et ceux produits à
+          // l'octet (accusés, confirmations), publiés dans l'ordre
+          if (!resultat.empty()) c.messages_commande.push_back(resultat);
+          while (!c.messages_commande.empty()) {
+            ESP_LOGW("commande", "%s", c.messages_commande.front().c_str());
+            id(derniere_commande).publish_state(c.messages_commande.front());
+            c.messages_commande.erase(c.messages_commande.begin());
+          }
+          // État et position lus dans chaque réponse 03 00 01 (requêtes de
+          // came_crp ou lectures du module), publiés s'ils changent ; état
+          // « Inconnu » après 10 s sans réponse d'état
+          if (c.etat_neuf) {
+            c.etat_neuf = false;
+            const int pos = cmd_crp::position_pourcent(c);
+            if (pos >= 0 && (!id(position_portail).has_state() || id(position_portail).state != pos))
+              id(position_portail).publish_state(pos);
+            const std::string libelle = cmd_crp::libelle_etat(c.dernier_etat);
+            if (!id(etat_portail).has_state() || id(etat_portail).state != libelle)
+              id(etat_portail).publish_state(libelle);
+          }
+          // Défaut en cours de la carte, publié s'il change
+          if (c.defaut_neuf) {
+            c.defaut_neuf = false;
+            const std::string d = cmd_crp::libelle_defaut(c.defaut);
+            if (c.defaut > 0) ESP_LOGW("defaut", "Défaut de la carte : %s", d.c_str());
+            else ESP_LOGI("defaut", "Défaut de la carte : %s", d.c_str());
+            id(defaut_carte).publish_state(d);
+          }
+          // Obstacle probable, publié à chaque nouvel événement
+          if (c.obstacle_neuf) {
+            c.obstacle_neuf = false;
+            ESP_LOGW("defaut", "%s", c.obstacle_probable.c_str());
+            id(obstacle_probable).publish_state(c.obstacle_probable);
+          }
+          // Cellules (entrée CX) lues dans chaque réponse 03 00 06
+          if (c.cellules_neuves) {
+            c.cellules_neuves = false;
+            const bool coupe = c.cellules == 1;
+            if (!id(cellules_portail).has_state() || id(cellules_portail).state != coupe)
+              id(cellules_portail).publish_state(coupe);
+          }
+          // Valeurs lues sur la carte (lecture des réglages, lecture avant
+          // écriture, relecture) : seule source de l'état des entités
+          // modifiables, qui affichent donc toujours la valeur de la carte
+          for (const auto &rv : c.valeurs_lues) {
+            const uint8_t v = rv.second;
+            switch (rv.first) {
+              case 2: {
+                // Entrée CX : code brut vers libellé (codes hors table ignorés)
+                const char *o = v == 0 ? "Désactivée" : v == 2 ? "C1 réouverture en fermeture" :
+                                v == 3 ? "C2 refermeture en ouverture" : v == 4 ? "C3 arrêt partiel" :
+                                v == 5 ? "C4 attente obstacle" : v == 8 ? "C7 réouverture (bords sensibles)" :
+                                v == 9 ? "C8 refermeture (bords sensibles)" : nullptr;
+                if (o != nullptr) id(reglage_f2).publish_state(o);
+                break;
+              }
+              case 12:
+                if (v <= 1) id(reglage_f12).publish_state(v ? "Activé" : "Désactivé");
+                break;
+              case 19: id(reglage_f19).publish_state(v); break;
+              case 20: id(reglage_f20).publish_state(v); break;
+              case 21: id(reglage_f21).publish_state(v); break;
+              case 28: id(reglage_f28).publish_state(v); break;
+              case 30: id(reglage_f30).publish_state(v); break;
+              case 36: id(reglage_f36).publish_state(v); break;
+              case 37: id(reglage_f37).publish_state(v); break;
+              case 38: id(reglage_f38).publish_state(v); break;
+              default: break;
+            }
+          }
+          c.valeurs_lues.clear();
+          // Résultats de lecture des réglages : un message toutes les 100 ms au
+          // plus, pour que Home Assistant reçoive chaque valeur
+          static uint32_t dernier_reglage_publie = 0;
+          auto &file = cmd_crp::ctx().messages_reglages;
+          if (!file.empty() && millis() - dernier_reglage_publie >= 100) {
+            ESP_LOGI("reglages", "%s", file.front().c_str());
+            id(reglage_lu).publish_state(file.front());
+            file.erase(file.begin());
+            dernier_reglage_publie = millis();
+          }
+
+# Publication des paquets bruts (« Dernier paquet ◀ RX / ▶ TX ») dans Home
+# Assistant : diagnostic seulement, désactivée par défaut (constat I6)
+switch:
+  # Surveillance rapide des cellules (lecture toutes les 250 ms environ),
+  # allumée par les automatismes de départ et d'arrivée de Home Assistant
+  # pendant l'attente du passage de la voiture ; s'éteint seule après 5 min
+  - platform: template
+    id: surveillance_cellules
+    name: "Surveillance rapide des cellules"
+    icon: mdi:motion-sensor
+    entity_category: config
+    restore_mode: ALWAYS_OFF
+    lambda: return cmd_crp::surveillance_active(millis());
+    turn_on_action:
+      - lambda: cmd_crp::surveiller_cellules(true, millis());
+    turn_off_action:
+      - lambda: cmd_crp::surveiller_cellules(false, millis());
+  # Autorisation d'écrire les réglages de la carte : à activer avant une
+  # modification ; se coupe seule après 60 s (garde-fou contre une
+  # modification par erreur, depuis Home Assistant comme depuis la page web)
+  - platform: template
+    id: autoriser_ecriture
+    name: "Autoriser l'écriture des réglages"
+    icon: mdi:lock-open-variant
+    entity_category: config
+    restore_mode: ALWAYS_OFF
+    lambda: return cmd_crp::ecriture_autorisee(millis());
+    turn_on_action:
+      - lambda: cmd_crp::autoriser_ecriture(true, millis());
+    turn_off_action:
+      - lambda: cmd_crp::autoriser_ecriture(false, millis());
+  # Essai : surveillance des catégories 03 00 et 03 05 (lecture toutes les
+  # 0,5 s environ, changements dans « Réglage lu »), coupée seule après 10 min
+  - platform: template
+    id: surveillance_categories
+    name: "Surveillance 03 00 / 03 05 (essai)"
+    icon: mdi:magnify-scan
+    entity_category: diagnostic
+    restore_mode: ALWAYS_OFF
+    lambda: return cmd_crp::surv_categories_active(millis());
+    turn_on_action:
+      - lambda: cmd_crp::surveiller_categories(true, millis());
+    turn_off_action:
+      - lambda: cmd_crp::surveiller_categories(false, millis());
+  - platform: template
+    id: publier_trames
+    name: "Trames vers HA (debug)"
+    icon: mdi:swap-horizontal
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+button:
+  - platform: template
+    name: "Redémarrer"
+    icon: mdi:restart
+    device_class: restart
+    entity_category: config
+    on_press:
+      - globals.set:
+          id: cause_notee
+          value: "2"
+      # Délai : enregistrement de la variable en mémoire RTC avant le redémarrage
+      - delay: 1s
+      - lambda: App.safe_reboot();
+  # Test de liaison : demande CRP INFORMATION (lecture seule, commande 03 10),
+  # jamais de mouvement, émise par l'ordonnanceur portail immobile. La
+  # réponse apparaît dans le journal (et dans « Dernier paquet ◀ RX » si
+  # « Trames vers HA (debug) » est actif).
+  # Lecture seule de tous les réglages de la ZN7 (registres de CRPServices),
+  # portail immobile, dans les creux de came_crp (aussi faite au démarrage)
+  - platform: template
+    name: "Lire les réglages"
+    icon: mdi:tune-variant
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          cmd_crp::demander_reglages();
+          ESP_LOGI("reglages", "Lecture des réglages demandée");
+  # Sonde des catégories d'état 03 00 à 03 1F (lecture « état » seulement,
+  # portail immobile, dans les creux de came_crp) : réponses dans « Réglage lu »
+  - platform: template
+    name: "Sonder les catégories d'état"
+    icon: mdi:magnify-scan
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          cmd_crp::demander_sonde();
+          ESP_LOGI("sonde", "Sonde des catégories d'état demandée");
+  - platform: template
+    name: "Interroger la carte"
+    icon: mdi:help-network
+    on_press:
+      - lambda: |-
+          // Demande INFORMATION (03 10) émise par l'ordonnanceur, dans un creux
+          // de came_crp, portail immobile (plus d'écriture directe : constat M3)
+          cmd_crp::demander_information();
+          ESP_LOGI("test", "Demande INFORMATION mise en file");
+  # Commandes de mouvement du module, indépendantes de came_crp (dont les
+  # entités deviennent indisponibles quand la carte ne répond pas). Envoi
+  # fiabilisé par came_crp_commande.h (creux du bus, accusé, nouveaux essais).
+  # Ouverture piéton : même trame que le bouton d'ouverture partielle de
+  # came_crp, commande 10 04.
+  - platform: template
+    name: "Ouverture piéton"
+    icon: mdi:gate-arrow-right
+    on_press:
+      - lambda: |-
+          // Mise en file : émission au prochain creux du bus, avec contrôle de l'accusé
+          // Appui identique à la commande en cours : ignoré (message vide)
+          auto message = cmd_crp::demander({0x10, 0x04}, "Ouverture piéton", millis());
+          if (!message.empty()) {
+            id(derniere_commande).publish_state(message);
+            ESP_LOGW("commande", "Ouverture piéton (10 04) demandée");
+          }
+  # Commandes complètes, codes du profil ZBX7N de came_crp (models.py), valables
+  # sur ZN7 selon Barus93 ; trames vérifiées identiques à encode_request.
+  - platform: template
+    name: "Ouverture"
+    icon: mdi:gate-open
+    on_press:
+      - lambda: |-
+          // Mise en file : émission au prochain creux du bus, avec contrôle de l'accusé
+          // Appui identique à la commande en cours : ignoré (message vide)
+          auto message = cmd_crp::demander({0x10, 0x02}, "Ouverture", millis());
+          if (!message.empty()) {
+            id(derniere_commande).publish_state(message);
+            ESP_LOGW("commande", "Ouverture (10 02) demandée");
+          }
+  - platform: template
+    name: "Fermeture"
+    icon: mdi:gate
+    on_press:
+      - lambda: |-
+          // Mise en file : émission au prochain creux du bus, avec contrôle de l'accusé
+          // Appui identique à la commande en cours : ignoré (message vide)
+          auto message = cmd_crp::demander({0x10, 0x05}, "Fermeture", millis());
+          if (!message.empty()) {
+            id(derniere_commande).publish_state(message);
+            ESP_LOGW("commande", "Fermeture (10 05) demandée");
+          }
+  - platform: template
+    name: "Arrêt"
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: |-
+          // Mise en file : émission au prochain creux du bus, avec contrôle de l'accusé
+          // Appui identique à la commande en cours : ignoré (message vide)
+          auto message = cmd_crp::demander({0x01}, "Arrêt", millis());
+          if (!message.empty()) {
+            id(derniere_commande).publish_state(message);
+            ESP_LOGW("commande", "Arrêt (01) demandée");
+          }

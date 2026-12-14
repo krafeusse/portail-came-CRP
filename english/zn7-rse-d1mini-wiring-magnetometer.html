@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAME ZN7 RSE socket to D1 mini wiring, with magnetometer option</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#e9ecef);--muted:light-dark(#5b6168,#a3aab2);
+  --line:light-dark(#d9dde2,#2c3136);--panel:light-dark(#f4f6f8,#1b1e21);--faint:light-dark(#b8bec5,#4a5057);
+  --tx:light-dark(#ca8a04,#facc15);--rx:light-dark(#7c3aed,#b794f6);--pwr:light-dark(#c8321f,#f06b57);
+  --warn:light-dark(#b45309,#f5a04a);--mes:light-dark(#0f766e,#2dd4bf);--mesfg:light-dark(#ffffff,#08201d);--warnbg:light-dark(#fff4e6,#2b1f12);--ok:light-dark(#178a4f,#45c483);
+  --scl:light-dark(#1d4ed8,#60a5fa);--sda:light-dark(#15803d,#4ade80);--v33:light-dark(#be185d,#f472b6)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}
+.alt{background:var(--panel)}
+.wrap{max-width:1200px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:28px;margin-bottom:14px}
+h3{font-size:21px;margin-bottom:8px}
+.lead{max-width:72ch;color:var(--muted);margin:10px 0 0}
+figure{margin:0}
+.sheet{border:1.5px solid var(--ink);border-radius:4px;margin-top:24px;background:var(--bg)}
+.sheet .scroll{padding:14px;overflow-x:auto}
+.sheet svg{display:block;width:100%;min-width:960px;height:auto;color:var(--ink)}
+.small svg{min-width:0}
+figcaption{font-size:14px;color:var(--muted);padding:8px 14px;border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,3vw,36px)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:clamp(20px,3vw,40px)}
+.card{border:1px solid var(--line);border-radius:6px;padding:16px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+.w{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tag{display:inline-block;padding:1px 8px;border:1px dashed var(--warn);color:var(--warn);background:var(--warnbg);border-radius:3px;font-size:13px;font-weight:600;white-space:nowrap}
+.alert{border-left:4px solid var(--pwr);background:var(--panel);padding:12px 16px;margin:16px 0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+ol li,ul li{margin:5px 0}
+.formula{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:4px;display:inline-block}
+body{padding:16px;background:#fff}.sheet{margin:0;width:975px}
+.sheet svg{min-width:0}
+</style>
+</head>
+<body>
+  <figure class="sheet">
+    <div class="scroll">
+    <svg viewBox="0 0 1400 590" role="img" aria-label="Board TX goes to D7 of the D1 mini through a voltage divider, R1 1.8 kilohm and R2 3.3 kilohm; board RX is pulled to ground by a 2N7000 MOSFET whose gate is driven by D8 through R3 4.7 kilohm; 5 V and ground of the socket go straight to the 5V and G pins. Planned option: GY-271 magnetometer, SCL on D1, SDA on D2, powered from 3V3, ground on G.">
+      <defs>
+        <g id="pastille"><circle r="12" fill="var(--mes)"/></g>
+        <g id="masse"><line x1="-11" y1="0" x2="11" y2="0" stroke="currentColor" stroke-width="2"/><line x1="-7" y1="5" x2="7" y2="5" stroke="currentColor" stroke-width="2"/><line x1="-3" y1="10" x2="3" y2="10" stroke="currentColor" stroke-width="2"/></g>
+      </defs>
+      <g font-family="Source Sans 3, sans-serif" font-size="13" fill="currentColor">
+        <text x="30" y="40" font-size="17" font-weight="700">RSE socket</text>
+        <text x="30" y="58" font-size="12" opacity=".7">ZN7 board, top view, ULN2803A side up</text>
+        <rect x="118" y="112" width="72" height="300" rx="4" fill="none" stroke="var(--pwr)" stroke-width="2.5"/>
+        <circle cx="140" cy="140" r="6" fill="var(--faint)"/><text x="108" y="144" text-anchor="end" fill="var(--faint)">nc</text>
+        <circle cx="140" cy="210" r="6" fill="var(--faint)"/><text x="108" y="214" text-anchor="end" fill="var(--faint)">DE ?</text>
+        <circle cx="140" cy="280" r="6.5" fill="var(--pwr)"/><text x="108" y="284" text-anchor="end" font-weight="700" fill="var(--pwr)">VCC 5 V</text>
+        <circle cx="140" cy="350" r="6" fill="var(--faint)"/><text x="108" y="354" text-anchor="end" fill="var(--faint)">B</text>
+        <circle cx="168" cy="175" r="6.5" fill="var(--tx)"/><text x="108" y="179" text-anchor="end" font-weight="700" fill="var(--tx)">board TX</text>
+        <circle cx="168" cy="245" r="6.5" fill="var(--rx)"/><text x="108" y="249" text-anchor="end" font-weight="700" fill="var(--rx)">board RX</text>
+        <circle cx="168" cy="315" r="6.5" fill="currentColor"/><text x="108" y="319" text-anchor="end" font-weight="700">GND</text>
+        <circle cx="168" cy="385" r="6" fill="var(--faint)"/><text x="108" y="389" text-anchor="end" fill="var(--faint)">A</text>
+        <text x="154" y="432" text-anchor="middle" font-size="12" opacity=".7">8-way Micro-MaTch</text>
+        <rect x="280" y="112" width="460" height="320" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55"/>
+        <text x="296" y="134" font-size="12" font-weight="600" opacity=".7">INTERFACE BOARD</text>
+        <polyline points="168,175 300,175" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <rect x="300" y="164" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="336" y="157" text-anchor="middle" font-weight="700">R1 1.8 kΩ</text>
+        <polyline points="372,175 700,175 700,350 800,350" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <circle cx="560" cy="175" r="4.5" fill="currentColor"/>
+        <line x1="560" y1="175" x2="560" y2="196" stroke="currentColor" stroke-width="2"/>
+        <rect x="549" y="196" width="22" height="56" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="580" y="228" font-weight="700">R2 3.3 kΩ</text>
+        <line x1="560" y1="252" x2="560" y2="268" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="560" y="268"/>
+        <text x="470" y="168" text-anchor="middle" font-size="12" fill="var(--tx)">5 V</text>
+        <text x="758" y="343" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">3.2 V</text>
+        <polyline points="168,245 420,245 420,298" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <circle cx="432" cy="320" r="27" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <line x1="440" y1="306" x2="440" y2="334" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="440" y1="320" x2="459" y2="320" stroke="currentColor" stroke-width="2"/>
+        <line x1="432" y1="304" x2="432" y2="313" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="316" x2="432" y2="324" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="327" x2="432" y2="336" stroke="currentColor" stroke-width="2.5"/>
+        <polyline points="420,298 420,308 432,308" fill="none" stroke="currentColor" stroke-width="2"/>
+        <polyline points="432,332 420,332 420,342" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="426" y2="320" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="420" y2="332" stroke="currentColor" stroke-width="2"/>
+        <polygon points="432,320 424,315.5 424,324.5" fill="currentColor"/>
+        <text x="410" y="296" text-anchor="end" font-size="12">D</text>
+        <text x="410" y="346" text-anchor="end" font-size="12">S</text>
+        <text x="468" y="312" font-size="12">G</text>
+        <text x="432" y="378" text-anchor="middle" font-weight="700">2N7000</text>
+        <text x="432" y="394" text-anchor="middle" font-size="12" opacity=".7">N-channel MOSFET</text>
+        <line x1="420" y1="342" x2="420" y2="352" stroke="currentColor" stroke-width="2"/>
+        <polyline points="420,352 362,352" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="362" y1="352" x2="362" y2="364" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="362" y="364"/>
+        <polyline points="459,320 520,320 520,392 560,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <rect x="560" y="381" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="596" y="374" text-anchor="middle" font-weight="700">R3 4.7 kΩ</text>
+        <polyline points="632,392 800,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <text x="716" y="385" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rx)">inverted</text>
+        <text x="300" y="238" font-size="12" fill="var(--rx)">10 kΩ pull-up to 5 V already on the board</text>
+        <polyline points="140,280 196,280 260,280 260,495 1070,495 1070,434 1040,434" fill="none" stroke="var(--pwr)" stroke-width="3"/>
+        <polyline points="168,315 240,315 240,515 1090,515 1090,392 1040,392" fill="none" stroke="currentColor" stroke-width="3"/>
+        <text x="660" y="488" text-anchor="middle" font-size="12" font-weight="700" fill="var(--pwr)">5 V direct</text>
+        <text x="560" y="532" text-anchor="middle" font-size="12" font-weight="700">GND direct (common with R2 and the MOSFET source)</text>
+        <g font-size="12" font-weight="700">
+          <text x="232" y="168" text-anchor="middle" fill="var(--tx)">wire 2</text>
+                    <text x="268" y="262" text-anchor="middle" fill="var(--rx)">wire 4</text>
+          <text x="236" y="274" text-anchor="middle" fill="var(--pwr)">wire 5</text>
+          <text x="200" y="308" text-anchor="middle">wire 6</text>
+        </g>
+        <line x1="140" y1="210" x2="64" y2="228" stroke="var(--mes)" stroke-width="2"/><circle cx="140" cy="210" r="4" fill="var(--mes)"/><use href="#pastille" x="64" y="228"/><text x="64" y="232.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M7</text>
+        <line x1="302" y1="175" x2="286" y2="212" stroke="var(--mes)" stroke-width="2"/><circle cx="302" cy="175" r="4" fill="var(--mes)"/><use href="#pastille" x="286" y="212"/><text x="286" y="216.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M1</text>
+        <line x1="560" y1="175" x2="600" y2="146" stroke="var(--mes)" stroke-width="2"/><circle cx="560" cy="175" r="4" fill="var(--mes)"/><use href="#pastille" x="600" y="146"/><text x="600" y="150.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M2</text>
+        <line x1="798" y1="350" x2="772" y2="318" stroke="var(--mes)" stroke-width="2"/><circle cx="798" cy="350" r="4" fill="var(--mes)"/><use href="#pastille" x="772" y="318"/><text x="772" y="322.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M3</text>
+        <line x1="420" y1="272" x2="386" y2="268" stroke="var(--mes)" stroke-width="2"/><circle cx="420" cy="272" r="4" fill="var(--mes)"/><use href="#pastille" x="386" y="268"/><text x="386" y="272.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M4</text>
+        <line x1="492" y1="320" x2="492" y2="290" stroke="var(--mes)" stroke-width="2"/><circle cx="492" cy="320" r="4" fill="var(--mes)"/><use href="#pastille" x="492" y="290"/><text x="492" y="294.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M5</text>
+        <line x1="798" y1="392" x2="750" y2="414" stroke="var(--mes)" stroke-width="2"/><circle cx="798" cy="392" r="4" fill="var(--mes)"/><use href="#pastille" x="750" y="414"/><text x="750" y="418.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mesfg)">M6</text>
+        <text x="1026" y="412" text-anchor="end" font-size="11" font-weight="700" fill="var(--mes)">black probe here</text>
+        <rect x="800" y="100" width="240" height="360" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="880" y="112" width="80" height="44" rx="3" fill="none" stroke="currentColor" stroke-width="1" opacity=".4"/>
+        <text x="920" y="138" text-anchor="middle" font-size="11" opacity=".55">ESP-12</text>
+        <rect x="890" y="452" width="60" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+        <text x="920" y="484" text-anchor="middle" font-size="11" opacity=".6">USB</text>
+        <text x="920" y="180" text-anchor="middle" font-size="17" font-weight="700">D1 mini</text>
+        <text x="920" y="197" text-anchor="middle" font-size="12" opacity=".7">ESP8266, 3.3 V logic</text>
+        <g font-size="12">
+          <circle cx="800" cy="140" r="5" fill="var(--faint)"/><text x="814" y="144" fill="var(--faint)">RST</text>
+          <circle cx="800" cy="182" r="5" fill="var(--faint)"/><text x="814" y="186" fill="var(--faint)">A0</text>
+          <circle cx="800" cy="224" r="5" fill="var(--faint)"/><text x="814" y="228" fill="var(--faint)">D0</text>
+          <circle cx="800" cy="266" r="5" fill="var(--faint)"/><text x="814" y="270" fill="var(--faint)">D5</text>
+          <circle cx="800" cy="308" r="5" fill="var(--faint)"/><text x="814" y="312" fill="var(--faint)">D6</text>
+          <circle cx="800" cy="350" r="6.5" fill="var(--tx)"/><text x="814" y="354" font-weight="700" font-size="13">D7 · GPIO13 · RX</text>
+          <circle cx="800" cy="392" r="6.5" fill="var(--rx)"/><text x="814" y="396" font-weight="700" font-size="13">D8 · GPIO15 · TX</text>
+          <circle cx="800" cy="434" r="6.5" fill="var(--v33)"/><text x="814" y="438" font-weight="700" font-size="13" fill="var(--v33)">3V3</text>
+        </g>
+        <g font-size="12">
+          <circle cx="1040" cy="140" r="5" fill="var(--faint)"/><text x="1026" y="144" text-anchor="end" fill="var(--faint)">TX</text>
+          <circle cx="1040" cy="182" r="5" fill="var(--faint)"/><text x="1026" y="186" text-anchor="end" fill="var(--faint)">RX</text>
+          <circle cx="1040" cy="224" r="6.5" fill="var(--scl)"/><text x="1026" y="228" text-anchor="end" font-weight="700" font-size="13" fill="var(--scl)">D1 · GPIO5 · SCL</text>
+          <circle cx="1040" cy="266" r="6.5" fill="var(--sda)"/><text x="1026" y="270" text-anchor="end" font-weight="700" font-size="13" fill="var(--sda)">D2 · GPIO4 · SDA</text>
+          <circle cx="1040" cy="308" r="5" fill="var(--faint)"/><text x="1026" y="312" text-anchor="end" fill="var(--faint)">D3</text>
+          <circle cx="1040" cy="350" r="5" fill="var(--faint)"/><text x="1026" y="354" text-anchor="end" fill="var(--faint)">D4 · log</text>
+          <circle cx="1040" cy="392" r="6.5" fill="currentColor"/><text x="1026" y="396" text-anchor="end" font-weight="700" font-size="13">G</text>
+          <circle cx="1040" cy="434" r="6.5" fill="var(--pwr)"/><text x="1026" y="438" text-anchor="end" font-weight="700" font-size="13" fill="var(--pwr)">5V</text>
+        </g>
+        <g stroke-dasharray="9 5">
+          <polyline points="1046,224 1190,224" fill="none" stroke="var(--scl)" stroke-width="3"/>
+          <polyline points="1046,266 1190,266" fill="none" stroke="var(--sda)" stroke-width="3"/>
+          <polyline points="1090,392 1190,392" fill="none" stroke="currentColor" stroke-width="3"/>
+          <polyline points="794,434 778,434 778,565 1150,565 1150,434 1190,434" fill="none" stroke="var(--v33)" stroke-width="3"/>
+        </g>
+        <circle cx="1090" cy="392" r="4.5" fill="currentColor"/>
+        <text x="1118" y="217" text-anchor="middle" font-size="12" font-weight="700" fill="var(--scl)">SCL</text>
+        <text x="1118" y="259" text-anchor="middle" font-size="12" font-weight="700" fill="var(--sda)">SDA</text>
+        <text x="964" y="558" text-anchor="middle" font-size="12" font-weight="700" fill="var(--v33)">3.3 V (D1 mini regulator)</text>
+        <rect x="1190" y="150" width="180" height="330" rx="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="9 5"/>
+        <text x="1280" y="112" text-anchor="middle" font-size="17" font-weight="700">GY-271</text>
+        <text x="1280" y="130" text-anchor="middle" font-size="12" opacity=".7">QMC5883L magnetometer</text>
+        <text x="1280" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn)">PLANNED OPTION</text>
+        <g font-size="13" font-weight="700">
+          <circle cx="1190" cy="224" r="6.5" fill="var(--scl)"/><text x="1204" y="228" fill="var(--scl)">SCL</text>
+          <circle cx="1190" cy="266" r="6.5" fill="var(--sda)"/><text x="1204" y="270" fill="var(--sda)">SDA</text>
+          <circle cx="1190" cy="308" r="5" fill="var(--faint)"/><text x="1204" y="312" font-weight="400" font-size="12" fill="var(--faint)">DRDY · unused</text>
+          <circle cx="1190" cy="392" r="6.5" fill="currentColor"/><text x="1204" y="396">GND</text>
+          <circle cx="1190" cy="434" r="6.5" fill="var(--v33)"/><text x="1204" y="438" fill="var(--v33)">VCC</text>
+        </g>
+        <text x="1280" y="352" text-anchor="middle" font-size="11" opacity=".7">actual pin order</text>
+        <text x="1280" y="366" text-anchor="middle" font-size="11" opacity=".7">VCC GND SCL SDA DRDY</text>
+        <text x="1280" y="508" text-anchor="middle" font-size="12" opacity=".75">as close as possible to the wheel path</text>
+        <text x="1280" y="524" text-anchor="middle" font-size="12" opacity=".75">short wires (about 1 m max)</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Four wires of the RSE socket are used: wire 2 (board TX) and wire 4 (board RX) go through the interface board, wire 5 (5 V) and wire 6 (GND) go straight to the D1 mini. Pins nc, DE, A and B are not connected. M1 to M7: measuring points. Dashed: planned option, a GY-271 magnetometer to detect a passing car (closing after the car has gone through), wired over I2C to the free D1 and D2 pins.</figcaption>
+  </figure>
+</body>
+</html>

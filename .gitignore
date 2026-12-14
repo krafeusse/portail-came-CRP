@@ -1,0 +1,20 @@
+# Fichiers exclus du dépôt.
+
+# Secrets ESPHome et artefacts de compilation
+esphome/secrets.yaml
+esphome/.esphome/
+
+
+# Documents tiers ou personnels, volumineux
+*.pdf
+photos/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+
+
+# Données CAME (fichier de l'application CRPServices) : jamais republiées
+*CRPServices*
+*crpservices*

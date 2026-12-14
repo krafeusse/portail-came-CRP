@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>CAME ZN7 RSE socket to D1 mini (ESP8266) wiring</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Version anglaise du schéma principal, thème clair fixe pour l'export en image */
+:root{--bg:#ffffff;--ink:#16181b;--muted:#5b6168;--line:#d9dde2;--faint:#b8bec5;--tx:#ca8a04;--rx:#7c3aed;--pwr:#c8321f;--mes:#0f766e;--mesfg:#ffffff}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif}
+main{width:1180px;padding:24px 30px}
+h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:34px;margin:0 0 4px}
+p{margin:0 0 8px;color:var(--muted);font-size:15px}
+svg{display:block;width:1120px;height:auto;color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;padding:10px}
+ul{margin:10px 0 0;padding-left:20px;font-size:15px}
+</style></head><body><main>
+<h1>CAME ZN7 RSE socket to Wemos D1 mini (ESP8266)</h1>
+<p>Direct wiring without the 002RSE card. ESPHome UART0 swapped (RX on D7 / GPIO13, TX on D8 / GPIO15), 38400 8N1, TX inverted because of the MOSFET.</p>
+<svg viewBox="0 0 1120 540" role="img" aria-label="ZN7 RSE socket to D1 mini wiring: board TX to D7 through a 1.8k/3.3k divider, board RX pulled to GND by a 2N7000 driven from D8 through 4.7k, 5V and GND direct, nc, DE, A and B not connected.">
+      <defs>
+        <!-- Symbole de masse locale -->
+        <!-- Repère de point de mesure : pastille sarcelle -->
+        
+        <g id="masse"><line x1="-11" y1="0" x2="11" y2="0" stroke="currentColor" stroke-width="2"/><line x1="-7" y1="5" x2="7" y2="5" stroke="currentColor" stroke-width="2"/><line x1="-3" y1="10" x2="3" y2="10" stroke="currentColor" stroke-width="2"/></g>
+      </defs>
+      <g font-family="Source Sans 3, sans-serif" font-size="13" fill="currentColor">
+
+        <!-- ===== Connecteur RSE ===== -->
+        <text x="30" y="40" font-size="17" font-weight="700">RSE socket</text>
+        <text x="30" y="58" font-size="12" opacity=".7">ZN7 board, top view, ULN2803A side up</text>
+        <rect x="118" y="112" width="72" height="300" rx="4" fill="none" stroke="var(--pwr)" stroke-width="2.5"/>
+        <!-- colonne côté RIO -->
+        <circle cx="140" cy="140" r="6" fill="var(--faint)"/><text x="108" y="144" text-anchor="end" fill="var(--faint)">nc</text>
+        <circle cx="140" cy="210" r="6" fill="var(--faint)"/><text x="108" y="214" text-anchor="end" fill="var(--faint)">DE</text>
+        <circle cx="140" cy="280" r="6.5" fill="var(--pwr)"/><text x="108" y="284" text-anchor="end" font-weight="700" fill="var(--pwr)">VCC 5 V</text>
+        <circle cx="140" cy="350" r="6" fill="var(--faint)"/><text x="108" y="354" text-anchor="end" fill="var(--faint)">B</text>
+        <!-- colonne côté R700 / R800, décalée d'un demi-pas -->
+        <circle cx="168" cy="175" r="6.5" fill="var(--tx)"/><text x="108" y="179" text-anchor="end" font-weight="700" fill="var(--tx)">board TX</text>
+        <circle cx="168" cy="245" r="6.5" fill="var(--rx)"/><text x="108" y="249" text-anchor="end" font-weight="700" fill="var(--rx)">board RX</text>
+        <circle cx="168" cy="315" r="6.5" fill="currentColor"/><text x="108" y="319" text-anchor="end" font-weight="700">GND</text>
+        <circle cx="168" cy="385" r="6" fill="var(--faint)"/><text x="108" y="389" text-anchor="end" fill="var(--faint)">A</text>
+        <text x="154" y="432" text-anchor="middle" font-size="12" opacity=".7">8-way Micro-MaTch</text>
+
+        <!-- ===== Plaque d'interface ===== -->
+        <rect x="280" y="112" width="460" height="320" rx="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55"/>
+        <text x="296" y="134" font-size="12" font-weight="600" opacity=".7">INTERFACE BOARD</text>
+
+        <!-- Réception : TX carte -> R1 -> noeud -> D7, R2 vers la masse -->
+        <polyline points="168,175 300,175" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <rect x="300" y="164" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="336" y="157" text-anchor="middle" font-weight="700">R1 1.8 kΩ</text>
+        <polyline points="372,175 700,175 700,350 800,350" fill="none" stroke="var(--tx)" stroke-width="3"/>
+        <circle cx="560" cy="175" r="4.5" fill="currentColor"/>
+        <line x1="560" y1="175" x2="560" y2="196" stroke="currentColor" stroke-width="2"/>
+        <rect x="549" y="196" width="22" height="56" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="580" y="228" font-weight="700">R2 3.3 kΩ</text>
+        <line x1="560" y1="252" x2="560" y2="268" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="560" y="268"/>
+        <text x="470" y="168" text-anchor="middle" font-size="12" fill="var(--tx)">5 V</text>
+        <text x="758" y="343" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">3.2 V</text>
+
+        <!-- Émission : D8 -> R3 -> grille ; drain sur RX carte ; source à la masse -->
+        <polyline points="168,245 420,245 420,298" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <circle cx="432" cy="320" r="27" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <!-- grille isolée du canal -->
+        <line x1="440" y1="306" x2="440" y2="334" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="440" y1="320" x2="459" y2="320" stroke="currentColor" stroke-width="2"/>
+        <!-- canal interrompu (enrichissement) -->
+        <line x1="432" y1="304" x2="432" y2="313" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="316" x2="432" y2="324" stroke="currentColor" stroke-width="2.5"/>
+        <line x1="432" y1="327" x2="432" y2="336" stroke="currentColor" stroke-width="2.5"/>
+        <!-- drain en haut, source en bas, substrat relié à la source -->
+        <polyline points="420,298 420,308 432,308" fill="none" stroke="currentColor" stroke-width="2"/>
+        <polyline points="432,332 420,332 420,342" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="426" y2="320" stroke="currentColor" stroke-width="2"/>
+        <line x1="420" y1="320" x2="420" y2="332" stroke="currentColor" stroke-width="2"/>
+        <polygon points="432,320 424,315.5 424,324.5" fill="currentColor"/>
+        <text x="410" y="296" text-anchor="end" font-size="12">D</text>
+        <text x="410" y="346" text-anchor="end" font-size="12">S</text>
+        <text x="468" y="312" font-size="12">G</text>
+        <text x="432" y="378" text-anchor="middle" font-weight="700">2N7000</text>
+        <text x="432" y="394" text-anchor="middle" font-size="12" opacity=".7">N-channel MOSFET</text>
+        <line x1="420" y1="342" x2="420" y2="352" stroke="currentColor" stroke-width="2"/>
+        <polyline points="420,352 362,352" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="362" y1="352" x2="362" y2="364" stroke="currentColor" stroke-width="2"/>
+        <use href="#masse" x="362" y="364"/>
+        <polyline points="459,320 520,320 520,392 560,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <rect x="560" y="381" width="72" height="22" rx="3" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+        <text x="596" y="374" text-anchor="middle" font-weight="700">R3 4.7 kΩ</text>
+        <polyline points="632,392 800,392" fill="none" stroke="var(--rx)" stroke-width="3"/>
+        <text x="716" y="385" text-anchor="middle" font-size="12" font-weight="700" fill="var(--rx)">inverted</text>
+        <text x="300" y="238" font-size="12" fill="var(--rx)">10 kΩ pull-up to 5 V already on the board</text>
+
+        <!-- Alimentation et masse directes, par le bas -->
+        <polyline points="140,280 196,280 260,280 260,495 1070,495 1070,434 1040,434" fill="none" stroke="var(--pwr)" stroke-width="3"/>
+        <polyline points="168,315 240,315 240,515 1090,515 1090,392 1040,392" fill="none" stroke="currentColor" stroke-width="3"/>
+        <text x="660" y="488" text-anchor="middle" font-size="12" font-weight="700" fill="var(--pwr)">5 V direct</text>
+        <text x="660" y="532" text-anchor="middle" font-size="12" font-weight="700">GND direct (common with R2 and the MOSFET source)</text>
+
+
+
+        <!-- ===== Numéros de fils de la nappe ===== -->
+        <g font-size="12" font-weight="700">
+          <text x="232" y="168" text-anchor="middle" fill="var(--tx)"></text>
+                    <text x="268" y="262" text-anchor="middle" fill="var(--rx)"></text>
+          <text x="236" y="274" text-anchor="middle" fill="var(--pwr)"></text>
+          <text x="200" y="308" text-anchor="middle"></text>
+        </g>
+
+        <!-- ===== D1 mini ===== -->
+        <rect x="800" y="100" width="240" height="360" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="880" y="112" width="80" height="44" rx="3" fill="none" stroke="currentColor" stroke-width="1" opacity=".4"/>
+        <text x="920" y="138" text-anchor="middle" font-size="11" opacity=".55">ESP-12</text>
+        <rect x="890" y="452" width="60" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+        <text x="920" y="484" text-anchor="middle" font-size="11" opacity=".6">USB</text>
+        <text x="920" y="200" text-anchor="middle" font-size="17" font-weight="700">D1 mini</text>
+        <text x="920" y="218" text-anchor="middle" font-size="12" opacity=".7">ESP8266, 3.3 V logic</text>
+        <!-- colonne gauche -->
+        <g font-size="12">
+          <circle cx="800" cy="140" r="5" fill="var(--faint)"/><text x="814" y="144" fill="var(--faint)">RST</text>
+          <circle cx="800" cy="182" r="5" fill="var(--faint)"/><text x="814" y="186" fill="var(--faint)">A0</text>
+          <circle cx="800" cy="224" r="5" fill="var(--faint)"/><text x="814" y="228" fill="var(--faint)">D0</text>
+          <circle cx="800" cy="266" r="5" fill="var(--faint)"/><text x="814" y="270" fill="var(--faint)">D5</text>
+          <circle cx="800" cy="308" r="5" fill="var(--faint)"/><text x="814" y="312" fill="var(--faint)">D6</text>
+          <circle cx="800" cy="350" r="6.5" fill="var(--tx)"/><text x="814" y="354" font-weight="700" font-size="13">D7 · GPIO13 · RX</text>
+          <circle cx="800" cy="392" r="6.5" fill="var(--rx)"/><text x="814" y="396" font-weight="700" font-size="13">D8 · GPIO15 · TX</text>
+          <circle cx="800" cy="434" r="5" fill="var(--faint)"/><text x="814" y="438" fill="var(--faint)">3V3</text>
+        </g>
+        <!-- colonne droite -->
+        <g font-size="12">
+          <circle cx="1040" cy="140" r="5" fill="var(--faint)"/><text x="1026" y="144" text-anchor="end" fill="var(--faint)">TX</text>
+          <circle cx="1040" cy="182" r="5" fill="var(--faint)"/><text x="1026" y="186" text-anchor="end" fill="var(--faint)">RX</text>
+          <circle cx="1040" cy="224" r="5" fill="var(--faint)"/><text x="1026" y="228" text-anchor="end" fill="var(--faint)">D1</text>
+          <circle cx="1040" cy="266" r="5" fill="var(--faint)"/><text x="1026" y="270" text-anchor="end" fill="var(--faint)">D2</text>
+          <circle cx="1040" cy="308" r="5" fill="var(--faint)"/><text x="1026" y="312" text-anchor="end" fill="var(--faint)">D3</text>
+          <circle cx="1040" cy="350" r="5" fill="var(--faint)"/><text x="1026" y="354" text-anchor="end" fill="var(--faint)">D4 · log</text>
+          <circle cx="1040" cy="392" r="6.5" fill="currentColor"/><text x="1026" y="396" text-anchor="end" font-weight="700" font-size="13">G</text>
+          <circle cx="1040" cy="434" r="6.5" fill="var(--pwr)"/><text x="1026" y="438" text-anchor="end" font-weight="700" font-size="13" fill="var(--pwr)">5V</text>
+        </g>
+      </g>
+    </svg>
+<ul>
+<li>Board TX: R1 1.8 kΩ in series, R2 3.3 kΩ to GND, divider output to D7 (5 V idle gives 3.2 V on D7). A 10 kΩ / 20 kΩ divider did not work: the board replies never reached D7.</li>
+<li>Board RX: 2N7000 drain on RX (10 kΩ pull-up already on the board), source to GND, gate driven by D8 through R3 4.7 kΩ.</li>
+<li>5 V and GND go directly to the D1 mini 5V and G pins. nc, DE, A and B are not connected.</li>
+<li>Measured: board TX 5 V idle, DE 0 V idle and high for a short time after each request.</li>
+</ul>
+</main></body></html>

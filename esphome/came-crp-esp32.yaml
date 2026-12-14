@@ -1,0 +1,85 @@
+# Passerelle CRP du portail CAME ZN7 : ESP32 + proxy série ESPHome.
+# L'intégration came_crp de Home Assistant ouvre le port « Bus CRP portail »
+# exposé par serial_proxy et dialogue en CRP avec la carte ZN7.
+#
+# Câblage (voir raccordement-rse-d1mini.html, sans carte 002RSE) :
+#   - TX carte (5 V) -> pont diviseur -> broche_rx de l'ESP32
+#   - broche_tx de l'ESP32 -> transistor NPN collecteur ouvert -> RX carte
+#     (le transistor inverse le signal, d'où « inverted: true » sur la sortie)
+#   - 5 V et GND du connecteur RSE -> 5V et GND de l'ESP32
+
+substitutions:
+  nom: came-crp
+  nom_affiche: "Portail CAME CRP"
+  # Broches de l'UART du portail. Sur un ESP32 classique (carte DevKit),
+  # l'UART2 sur GPIO16 / GPIO17 est libre et n'intervient pas au démarrage.
+  # Sur un ESP32-C3 SuperMini (montage de Barus93) : GPIO21 en TX, GPIO20 en RX.
+  broche_tx: GPIO17
+  broche_rx: GPIO16
+
+esphome:
+  name: ${nom}
+  friendly_name: ${nom_affiche}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+# Journal par défaut sur l'UART0 (USB) : il ne gêne pas l'UART du portail.
+logger:
+
+# API native : obligatoire pour serial_proxy et pour l'adoption dans Home Assistant
+api:
+  encryption:
+    key: !secret api_cle
+
+ota:
+  - platform: esphome
+    password: !secret ota_mdp
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_mdp
+  # Point d'accès de secours si le Wi-Fi de la maison est injoignable
+  ap:
+    ssid: "came-crp secours"
+    password: !secret ap_mdp
+
+captive_portal:
+
+# Liaison série avec la carte ZN7 : 38400 bauds, 8 bits, sans parité, 1 stop
+# (réglage F63 = 6 sur la carte). Home Assistant peut modifier ces paramètres
+# à l'exécution via le proxy série.
+uart:
+  id: uart_came
+  baud_rate: 38400
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  tx_pin:
+    number: ${broche_tx}
+    inverted: true # compense l'inversion du transistor NPN
+  rx_pin: ${broche_rx}
+  # Taille au moins égale au plus gros bloc écrit d'un coup par le client,
+  # sinon les octets en trop sont perdus (recommandation de la doc serial_proxy)
+  tx_buffer_size: 256
+
+# Port série exposé à Home Assistant (composant expérimental d'ESPHome)
+serial_proxy:
+  - id: proxy_came
+    uart_id: uart_came
+    name: "Bus CRP portail"
+    port_type: TTL
+
+# Capteurs de suivi de la passerelle elle-même
+sensor:
+  - platform: wifi_signal
+    name: "Signal Wi-Fi"
+    update_interval: 60s
+  - platform: uptime
+    name: "Durée de fonctionnement"
+
+button:
+  - platform: restart
+    name: "Redémarrer"
